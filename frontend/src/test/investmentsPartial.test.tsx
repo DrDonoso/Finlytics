@@ -22,7 +22,7 @@ import InvestmentsLandingPage from '../pages/InvestmentsLandingPage'
 const scenario = buildScenario()
 const server = setupServer(...handlers)
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'bypass' }))
 afterAll(() => server.close())
 beforeEach(() => localStorage.setItem('finlytics_lang', 'en'))
 afterEach(() => {

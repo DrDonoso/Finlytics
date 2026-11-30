@@ -39,7 +39,7 @@ vi.mock('../contexts/AuthContext', () => ({
 
 const server = setupServer(...handlers)
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'bypass' }))
 afterAll(() => server.close())
 
 function renderShell() {

@@ -47,7 +47,7 @@ let unhandled: string[] = []
 
 beforeAll(() => {
   // 'bypass' rather than 'error': the demo catch-all already returns 501, and we want to measure exactly how often it is reached.
-  server.listen({ onUnhandledRequest: 'bypass' })
+  server.listen({ onUnhandledFrame: 'bypass' })
 })
 
 afterAll(() => server.close())

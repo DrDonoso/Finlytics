@@ -184,7 +184,7 @@ function unblurredAmounts(root: HTMLElement): string[] {
 }
 
 describe('every rendered amount is covered by privacy mode', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }))
+  beforeAll(() => server.listen({ onUnhandledFrame: 'bypass' }))
   afterAll(() => server.close())
   afterEach(() => server.resetHandlers())
 

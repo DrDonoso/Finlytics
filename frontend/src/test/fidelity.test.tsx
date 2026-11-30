@@ -61,7 +61,7 @@ const preview: FidelityImportPreview = {
 let imported = false
 let notificationReads = 0
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(() => {
   localStorage.setItem('finlytics_lang', 'en')

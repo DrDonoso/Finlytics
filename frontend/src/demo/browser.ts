@@ -6,6 +6,7 @@
  * See `main.tsx`, which awaits `startDemoWorker()` before `createRoot().render()`.
  */
 
+import { HttpNetworkFrame } from 'msw/experimental'
 import { setupWorker } from 'msw/browser'
 import { handlers } from './handlers'
 
@@ -33,11 +34,16 @@ export async function startDemoWorker(): Promise<void> {
   await worker.start({
     serviceWorker: { url: '/mockServiceWorker.js' },
     quiet: true,
-    onUnhandledRequest(request, print) {
+    onUnhandledFrame({ frame, defaults }) {
       // Static assets (JS chunks, images, fonts) must pass through untouched.
       // Any /api call reaching this point escaped the catch-all in handlers.ts,
       // which would be a bug — make it loud.
-      if (new URL(request.url).pathname.startsWith('/api/')) print.error()
+      if (
+        frame instanceof HttpNetworkFrame &&
+        new URL(frame.data.request.url).pathname.startsWith('/api/')
+      ) {
+        defaults.error()
+      }
     },
   })
 }

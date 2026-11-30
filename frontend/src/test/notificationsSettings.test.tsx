@@ -149,7 +149,7 @@ const server = setupServer(
   http.get('/api/notifications/import-summaries', () => HttpResponse.json([])),
 )
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(() => {
   config = { public_key: KEY }
