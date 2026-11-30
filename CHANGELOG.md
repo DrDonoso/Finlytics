@@ -4,6 +4,14 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261130.05] - 2026-11-30
+
+- [Release notes](https://github.com/mswjs/msw/releases)
+- [Changelog](https://github.com/mswjs/msw/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/mswjs/msw/compare/v2.15.0...v3.0.7)
+- dependency-name: msw dependency-version: 3.0.5 dependency-type: direct:development update-type: version-update:semver-major
+
+
 ## [20261130.03] - 2026-11-30
 
 - [Release notes](https://github.com/TanStack/query/releases)
