@@ -4,6 +4,34 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261130] - 2026-11-30
+
+- [Release notes](https://github.com/fastapi/fastapi/releases)
+- [Commits](https://github.com/fastapi/fastapi/compare/0.162.0...0.165.0)
+- [Release notes](https://github.com/openai/openai-python/releases)
+- [Changelog](https://github.com/openai/openai-python/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/openai/openai-python/compare/v3.46.0...v3.57.0)
+- [Release notes](https://github.com/pydantic/pydantic-settings/releases)
+- [Commits](https://github.com/pydantic/pydantic-settings/compare/v2.16.2...v2.16.3)
+- [Release notes](https://github.com/Kludex/python-multipart/releases)
+- [Changelog](https://github.com/Kludex/python-multipart/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/Kludex/python-multipart/compare/0.0.33...0.0.34)
+- [Changelog](https://github.com/mrabarnett/mrab-regex/blob/hg/changelog.txt)
+- [Commits](https://github.com/mrabarnett/mrab-regex/compare/2026.9.29...2026.11.19)
+- [Release notes](https://github.com/pytest-dev/pytest-asyncio/releases)
+- [Commits](https://github.com/pytest-dev/pytest-asyncio/compare/v1.4.1.post1...v1.5.0)
+- [Release notes](https://github.com/astral-sh/ruff/releases)
+- [Changelog](https://github.com/astral-sh/ruff/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/astral-sh/ruff/compare/0.17.4...0.17.6)
+- dependency-name: fastapi dependency-version: 0.165.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: openai dependency-version: 3.57.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: pydantic-settings dependency-version: 2.16.3 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- dependency-name: python-multipart dependency-version: 0.0.34 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- dependency-name: regex dependency-version: 2026.11.19 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: pytest-asyncio dependency-version: 1.5.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: ruff dependency-version: 0.17.6 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+
+
 ## [20261120] - 2026-11-20
 
 - Add yearly Modelo 720 check of the Fidelity shares (#122)
