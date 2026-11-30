@@ -4,6 +4,33 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261130.03] - 2026-11-30
+
+- [Release notes](https://github.com/TanStack/query/releases)
+- [Changelog](https://github.com/TanStack/query/blob/main/packages/react-query/CHANGELOG.md)
+- [Commits](https://github.com/TanStack/query/commits/@tanstack/react-query@5.108.2/packages/react-query)
+- [Release notes](https://github.com/remix-run/react-router/releases)
+- [Changelog](https://github.com/remix-run/react-router/blob/main/packages/react-router/CHANGELOG.md)
+- [Commits](https://github.com/remix-run/react-router/commits/react-router@8.5.2/packages/react-router)
+- [Release notes](https://github.com/recharts/recharts/releases)
+- [Changelog](https://github.com/recharts/recharts/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/recharts/recharts/compare/v3.10.1...v3.11.0)
+- [Release notes](https://github.com/microsoft/playwright/releases)
+- [Commits](https://github.com/microsoft/playwright/compare/v1.65.0...v1.65.1)
+- [Release notes](https://github.com/testing-library/user-event/releases)
+- [Changelog](https://github.com/testing-library/user-event/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/testing-library/user-event/compare/v14.6.8...v14.6.13)
+- [Release notes](https://github.com/oxc-project/oxc/releases)
+- [Changelog](https://github.com/oxc-project/oxc/blob/main/npm/oxlint/CHANGELOG.md)
+- [Commits](https://github.com/oxc-project/oxc/commits/oxlint_v1.94.0/npm/oxlint)
+- dependency-name: "@playwright/test" dependency-version: 1.65.1 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: "@tanstack/react-query" dependency-version: 5.108.1 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: npm-minor-patch
+- dependency-name: "@testing-library/user-event" dependency-version: 14.6.13 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: oxlint dependency-version: 1.94.0 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: npm-minor-patch
+- dependency-name: react-router dependency-version: 8.5.2 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: recharts dependency-version: 3.11.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: npm-minor-patch
+
+
 ## [20261130] - 2026-11-30
 
 - [Release notes](https://github.com/fastapi/fastapi/releases)
