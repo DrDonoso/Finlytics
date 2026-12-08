@@ -44,7 +44,7 @@ jobs:
     # image in docker-compose.yml by hand.
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: finlytics
           POSTGRES_PASSWORD: finlytics
