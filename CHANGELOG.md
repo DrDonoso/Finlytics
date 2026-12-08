@@ -4,6 +4,81 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261208] - 2026-12-08
+
+- dependency-name: postgres dependency-version: 19-alpine dependency-type: direct:production
+- [Release notes](https://github.com/testing-library/jest-dom/releases)
+- [Changelog](https://github.com/testing-library/jest-dom/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/testing-library/jest-dom/compare/v7.0.1...v8.0.0)
+- dependency-name: "@testing-library/jest-dom" dependency-version: 8.0.0 dependency-type: direct:development update-type: version-update:semver-major
+- [Release notes](https://github.com/vitejs/vite/releases)
+- [Changelog](https://github.com/vitejs/vite/blob/main/packages/vite/CHANGELOG.md)
+- [Commits](https://github.com/vitejs/vite/commits/v8.4.0/packages/vite)
+- dependency-name: vite dependency-version: 8.4.0 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: vite
+- [Release notes](https://github.com/vitest-dev/vitest/releases)
+- [Changelog](https://github.com/vitest-dev/vitest/blob/main/docs/releases.md)
+- [Commits](https://github.com/vitest-dev/vitest/commits/v5.1.2/packages/coverage-v8)
+- [Release notes](https://github.com/vitest-dev/vitest/releases)
+- [Changelog](https://github.com/vitest-dev/vitest/blob/main/docs/releases.md)
+- [Commits](https://github.com/vitest-dev/vitest/commits/v5.1.2/packages/vitest)
+- dependency-name: "@vitest/coverage-v8" dependency-version: 5.1.2 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: vitest
+- dependency-name: vitest dependency-version: 5.1.2 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: vitest
+- [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+- [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/react)
+- dependency-name: "@types/react" dependency-version: 19.3.3 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: react
+- [Release notes](https://github.com/TanStack/query/releases)
+- [Changelog](https://github.com/TanStack/query/blob/main/packages/react-query/CHANGELOG.md)
+- [Commits](https://github.com/TanStack/query/commits/@tanstack/react-query@5.108.4/packages/react-query)
+- [Release notes](https://github.com/remix-run/react-router/releases)
+- [Changelog](https://github.com/remix-run/react-router/blob/main/packages/react-router/CHANGELOG.md)
+- [Commits](https://github.com/remix-run/react-router/commits/react-router@8.5.3/packages/react-router)
+- [Release notes](https://github.com/recharts/recharts/releases)
+- [Changelog](https://github.com/recharts/recharts/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/recharts/recharts/compare/v3.11.0...v3.11.1)
+- [Release notes](https://github.com/dequelabs/axe-core-npm/releases)
+- [Changelog](https://github.com/dequelabs/axe-core-npm/blob/develop/CHANGELOG.md)
+- [Commits](https://github.com/dequelabs/axe-core-npm/compare/v4.14.0...v4.14.1)
+- [Release notes](https://github.com/mswjs/msw/releases)
+- [Changelog](https://github.com/mswjs/msw/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/mswjs/msw/compare/v3.0.7...v3.0.8)
+- [Release notes](https://github.com/oxc-project/oxc/releases)
+- [Changelog](https://github.com/oxc-project/oxc/blob/main/npm/oxlint/CHANGELOG.md)
+- [Commits](https://github.com/oxc-project/oxc/commits/oxlint_v1.95.0/npm/oxlint)
+- dependency-name: "@tanstack/react-query" dependency-version: 5.108.4 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: react-router dependency-version: 8.5.3 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: recharts dependency-version: 3.11.1 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: "@axe-core/playwright" dependency-version: 4.14.1 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: msw dependency-version: 3.0.8 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: oxlint dependency-version: 1.95.0 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: npm-minor-patch
+- [Release notes](https://github.com/jsvine/pdfplumber/releases)
+- [Changelog](https://github.com/jsvine/pdfplumber/blob/stable/CHANGELOG.md)
+- [Commits](https://github.com/jsvine/pdfplumber/compare/v0.11.10...v0.11.11)
+- [Release notes](https://github.com/openai/openai-python/releases)
+- [Changelog](https://github.com/openai/openai-python/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/openai/openai-python/compare/v3.57.0...v3.60.0)
+- [Release notes](https://github.com/encode/httpx/releases)
+- [Changelog](https://github.com/encode/httpx/blob/master/CHANGELOG.md)
+- [Commits](https://github.com/encode/httpx/compare/0.28.1...0.29.0)
+- [Changelog](https://github.com/mrabarnett/mrab-regex/blob/hg/changelog.txt)
+- [Commits](https://github.com/mrabarnett/mrab-regex/compare/2026.11.19...2026.11.25)
+- dependency-name: pdfplumber dependency-version: 0.11.11 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- dependency-name: openai dependency-version: 3.60.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: httpx dependency-version: 0.29.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: regex dependency-version: 2026.11.25 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- dependency-name: reportlab dependency-version: 5.1.2 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- [Release notes](https://github.com/astral-sh/uv/releases)
+- [Changelog](https://github.com/astral-sh/uv/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/astral-sh/uv/compare/0.13.10...0.13.13)
+- dependency-name: astral-sh/uv dependency-version: 0.13.13 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: docker-minor-patch
+- [Release notes](https://github.com/astral-sh/setup-uv/releases)
+- [Commits](https://github.com/astral-sh/setup-uv/compare/68559e99cc807c1eb7e9238fd43a15bba460eec2...1db35dd8eee11c5894872e0b383ae6c406cf738d)
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/v4.39.3...v4.39.5)
+- dependency-name: astral-sh/setup-uv dependency-version: 10.4.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: github-actions-minor-patch
+- dependency-name: github/codeql-action dependency-version: 4.39.5 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: github-actions-minor-patch
+
+
 ## [20261130.05] - 2026-11-30
 
 - [Release notes](https://github.com/mswjs/msw/releases)
