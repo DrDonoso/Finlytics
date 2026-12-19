@@ -4,6 +4,17 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261219] - 2026-12-19
+
+- [Release notes](https://github.com/astral-sh/uv/releases)
+- [Changelog](https://github.com/astral-sh/uv/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/astral-sh/uv/compare/0.13.13...0.13.15)
+- dependency-name: astral-sh/uv dependency-version: 0.13.15 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: docker-minor-patch
+- [Release notes](https://github.com/astral-sh/setup-uv/releases)
+- [Commits](https://github.com/astral-sh/setup-uv/compare/1db35dd8eee11c5894872e0b383ae6c406cf738d...36300bab3f61b84e19f32b6bd26b7897f3c7e951)
+- dependency-name: astral-sh/setup-uv dependency-version: 10.4.2 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: github-actions-minor-patch
+
+
 ## [20261208] - 2026-12-08
 
 - dependency-name: postgres dependency-version: 19-alpine dependency-type: direct:production
