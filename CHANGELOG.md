@@ -4,6 +4,27 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261219.03] - 2026-12-19
+
+- [Release notes](https://github.com/fastapi/fastapi/releases)
+- [Commits](https://github.com/fastapi/fastapi/compare/0.165.0...0.165.1)
+- [Release notes](https://github.com/openai/openai-python/releases)
+- [Changelog](https://github.com/openai/openai-python/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/openai/openai-python/compare/v3.60.0...v3.63.0)
+- [Release notes](https://github.com/pydantic/pydantic-settings/releases)
+- [Commits](https://github.com/pydantic/pydantic-settings/compare/v2.16.3...v2.16.4)
+- [Changelog](https://github.com/pyca/bcrypt/blob/main/CHANGELOG.rst)
+- [Commits](https://github.com/pyca/bcrypt/compare/5.0.0...5.1.0)
+- [Changelog](https://github.com/mrabarnett/mrab-regex/blob/hg/changelog.txt)
+- [Commits](https://github.com/mrabarnett/mrab-regex/compare/2026.11.25...2026.12.2)
+- dependency-name: fastapi dependency-version: 0.165.1 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- dependency-name: openai dependency-version: 3.63.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: pydantic-settings dependency-version: 2.16.4 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+- dependency-name: bcrypt dependency-version: 5.1.0 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: regex dependency-version: 2026.12.2 dependency-type: direct:production update-type: version-update:semver-minor dependency-group: python-minor-patch
+- dependency-name: reportlab dependency-version: 5.1.3 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: python-minor-patch
+
+
 ## [20261219] - 2026-12-19
 
 - [Release notes](https://github.com/astral-sh/uv/releases)
