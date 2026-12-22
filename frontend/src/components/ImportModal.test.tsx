@@ -3,6 +3,7 @@
  * fall through to the generic "unexpected error" text, which gives no hint that
  * the file is simply too big.
  */
+import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -57,6 +58,78 @@ it('reports a queued summary without claiming that Telegram has received it', as
 function pdf(name: string): File {
   return new File(['%PDF'], name, { type: 'application/pdf' })
 }
+
+it('checks overlapping files together, retries without extracting again and keeps currencies separate', async () => {
+  const user = userEvent.setup()
+  const preview: PreviewResponse = {
+    account_ref: 'Main', filename: 'month.pdf', statement_year: 2026, year_detected: true,
+    matched_account_id: 1, matched_account_name: 'Main',
+    transactions: [{
+      transaction_date: '2026-11-01', amount: -40, currency: 'EUR', description: 'Groceries',
+      category: 'Groceries', category_confidence: 1, account_ref: 'Main',
+      raw_line: null, balance_after: null, tags: [], merchant: 'Market',
+    }],
+    quality: { summary: { error_count: 0, warning_count: 0, info_count: 0, flagged_row_count: 0 }, signals: [], row_flags: [] },
+  }
+  const extract = vi.fn().mockReturnValueOnce(preview).mockReturnValueOnce({
+    ...preview, transactions: [...preview.transactions, { ...preview.transactions[0], currency: 'USD', amount: -60 }],
+  })
+  const check = vi.fn().mockReturnValueOnce([false]).mockReturnValueOnce([false, true, false])
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/imports/preview') return Response.json(extract())
+    if (url === '/api/imports/check-duplicates') {
+      return Response.json({ is_duplicate: check(JSON.parse(String(init?.body))) })
+    }
+    throw new Error('Unexpected request')
+  }))
+  render(<StrictMode><ImportModal accounts={[]} categories={[]} allTags={[]}
+    initialFiles={[pdf('short.pdf'), pdf('month.pdf')]} onClose={vi.fn()} onSuccess={vi.fn()} /></StrictMode>,
+  { wrapper: ToastProvider })
+  await user.click(await screen.findByRole('button', { name: es.modalBtnContinue }))
+  const confirm = screen.getByRole('button', { name: es.batchConfirmAllBtn(3) })
+  expect(confirm).toBeDisabled()
+  await user.click(await screen.findByRole('button', { name: es.wizardRetry }))
+  await waitFor(() => expect(confirm).toBeEnabled())
+  expect(extract).toHaveBeenCalledTimes(2)
+  expect(check).toHaveBeenCalledTimes(2)
+  expect(check.mock.calls[1][0].transactions).toHaveLength(3)
+  const batch = screen.getByText(es.importBatchTotal).parentElement!
+  expect(batch).toHaveTextContent(/80,00\s€/)
+  expect(batch).toHaveTextContent(/60,00\sUS\$/)
+  expect(batch.parentElement).toHaveTextContent(es.importQualityDuplicates(1))
+})
+
+it('keeps reviewed edits when going back and separates flagged totals from the submission', async () => {
+  const user = userEvent.setup()
+  const preview: PreviewResponse = {
+    account_ref: 'Main', filename: 'month.pdf', statement_year: 2026, year_detected: true,
+    matched_account_id: 1, matched_account_name: 'Main',
+    transactions: [-40, -60].map((amount, index) => ({
+      transaction_date: '2026-11-01', amount, currency: 'EUR', description: 'Groceries',
+      category: 'Groceries', category_confidence: index ? 0.1 : 1, account_ref: 'Main',
+      raw_line: null, balance_after: null, tags: [], merchant: 'Market',
+    })),
+    quality: { summary: { error_count: 0, warning_count: 1, info_count: 0, flagged_row_count: 1 }, signals: [], row_flags: [] },
+  }
+  const extract = vi.fn(() => Response.json(preview))
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/imports/preview') return extract()
+    if (url === '/api/imports/check-duplicates') return Response.json({ is_duplicate: [false, false] })
+    throw new Error('Unexpected request')
+  }))
+  render(<ImportModal accounts={[]} categories={[]} allTags={[]} initialFiles={[pdf('month.pdf')]}
+    onClose={vi.fn()} onSuccess={vi.fn()} />, { wrapper: ToastProvider })
+  await user.click(await screen.findByRole('button', { name: es.modalBtnContinue }))
+  fireEvent.change(screen.getAllByLabelText(es.previewColDesc)[1], { target: { value: 'Reviewed' } })
+  await user.click(screen.getByRole('button', { name: es.importBack }))
+  await user.click(screen.getByRole('button', { name: es.modalBtnContinue }))
+  await user.click(screen.getByRole('button', { name: es.importQualityFlaggedOnly }))
+  expect(screen.getByDisplayValue('Reviewed')).toBeInTheDocument()
+  expect(screen.getByText(es.importVisible(1, 2)).parentElement).toHaveTextContent(/60,00\s€/)
+  expect(screen.getByText(es.importBatchTotal).parentElement).toHaveTextContent(/100,00\s€/)
+  expect(screen.getByRole('button', { name: es.batchConfirmAllBtn(2) })).toBeEnabled()
+  expect(extract).toHaveBeenCalledOnce()
+})
 
 function tooLarge(): Promise<Response> {
   return Promise.resolve(new Response(

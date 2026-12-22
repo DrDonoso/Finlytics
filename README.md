@@ -8,11 +8,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Finlytics home page: net worth, savings rate, accounts and investment snapshot" width="900">
+  <img src="docs/screenshots/home.png" alt="Finlytics home page: net worth, monthly result, accounts, six-month trend, investments and mortgage" width="900">
 </p>
 
 <p align="center">
-  <sub><b>Home</b> — net worth across accounts and investments, savings rate, and a per-account breakdown.<br>
+  <sub><b>Home</b> — net worth alongside the latest completed month and six months of cash flow.<br>
   <b>All the data shown in this and every other screenshot below comes from the demo environment — it is synthetic, not real financial data.</b></sub>
 </p>
 
@@ -60,23 +60,24 @@ None of the available solutions fit that workflow. **Finlytics was built to be e
 
 ### 🏠 Home
 
-A cross-domain hub: net worth across accounts **and** investments, savings rate with its month-over-month shift, average monthly net, a per-account table (historical net, average monthly spend, a marker on any account still missing last month's statement) and an investment snapshot broken down by provider.
+See net worth across accounts, investments and any included home equity separately from the latest completed month's income, spending, net and savings rate. Comparisons use the preceding calendar month, not the last month that happened to have data. The six-month chart marks gaps and links to each month's transactions through Finances. Account history, missing statements, investment providers and the next mortgage instalment sit below the headline figures.
 
 ### 📥 Import & rules
 
 - Upload a monthly bank-statement **PDF** (built and tested against BBVA).
 - **AI extraction** via the OpenAI API or any OpenAI-compatible endpoint pulls date, amount, currency, description, merchant, category and tags out of every line. Bold titles and non-bold detail are parsed separately, so two charges that read alike ("Adeudo a su cargo") can still be told apart by what follows.
-- **Preview before committing** — every extracted transaction is editable first, and a content hash makes re-importing the same month a no-op instead of a double count.
+- **Review before importing** — choose files, identify accounts, review transactions and see the result. Return to account selection without losing edits or paying for a second extraction. The preview separates visible subtotals from the whole batch by currency. Filtering to flagged rows does not exclude the others from the import.
+- **Duplicate checks** cover existing transactions and overlapping PDFs for the same account. Review or explicitly allow repeats before confirming.
 - **Rules** match on title, detail, amount, account or currency and set a category, merchant or tags — or skip the AI entirely for a known recurring charge. They run on every import, before and after extraction.
 
 ### 📊 Dashboards
 
 | Page | What it is for |
 |------|----------------|
-| **Finances** (`/finances`) | The day-to-day view: filter bar, period KPIs, spending by category and by merchant, an adaptive daily/monthly heatmap, and the filtered ledger underneath. Clicking a chart drills the whole page down. |
-| **Transactions** (`/transactions`) | The full ledger, sortable and filterable, editable inline. |
-| **Analytics** (`/analytics`) | Trends: monthly evolution, breakdown by account, and a Sankey of where the money went. |
-| **Statements** (`/statements`) | Import history per month, plus the categories that moved most against the previous one. |
+| **Finances** (`/finances`) | Period totals, ranked spending by category and merchant, and a calendar with keyboard and touch navigation. Open matching transactions without losing your filters. |
+| **Transactions** (`/transactions`) | The full ledger opens on all history. Edit inline on desktop, or select a day-grouped entry on smaller screens to see its details and actions. |
+| **Trends** (`/analytics`) | Six completed months by default, daily activity for one month, account comparison and cash flow as a ranked list or a Sankey diagram. |
+| **Statements** (`/statements`) | Monthly import history, category changes and original PDFs. Deletion shows the month, account scope and affected row count before you confirm. |
 
 ### 💰 Investments
 
@@ -124,7 +125,7 @@ The counterweight to the investments side: the first **liability** the app model
 - **Fixed, variable and mixed** are all expressed as a list of rate tranches, so a mixed loan is simply a fixed tranche followed by a variable one — no special cases.
 - **The Euribor is fetched automatically** from the ECB Data Portal (the 12-month monthly average that Spanish mortgages are actually referenced to). Reviews recompute the instalment using the index published `n` months earlier, as your deed specifies.
 - **Signed mid-month?** Give it the signature date and the first charge is modelled as the interest-only stub it really is, instead of repaying capital you never did.
-- **Prepayments**, either reducing the term or the instalment, with a **simulator that runs before you commit the money**: interest saved, months saved, the new instalment, and the implied annual return — compared against what the same cash would earn invested instead.
+- **Prepayments** can reduce the term or the instalment. The simulator compares the net saving after fees with a hypothetical investment at your chosen rate over the remaining term. Changing any input clears the result; recalculate before recording a prepayment.
 - **Optional reconciliation.** Link a bank account or category and the page compares the theoretical instalment against what was really charged, month by month. Leave it unlinked and the module is a pure calculator.
 - **Instalments you have actually paid are ticked off in the schedule** — but only the ones a real charge backs. A due date in the past proves that time passed, not that money moved, so those stay unmarked, and years older than your oldest imported statement claim nothing at all rather than reporting a confident zero.
 - **The terms are checked against your ledger while you type them.** Setting up a mortgage scans your existing transactions for the recurring charge and, if it differs from the instalment your terms produce, says so and by how much — a steady two-euro gap is the signature of a wrong term, not of a bank error. One click links the account and category it found.
@@ -205,6 +206,8 @@ A slide-out chat panel, reachable from every page, that answers natural-language
 - **Read-only.** There is no tool that writes, so the assistant cannot change a category, delete a transaction or touch a connector.
 - **Projections are arithmetic, not opinion.** *"What would I have in 10 years"* goes through a deterministic compound-interest tool that returns conservative / base / optimistic scenarios; the model narrates the numbers it gets back and always carries the "not financial advice" disclaimer. A model inventing *"you'd have around €40,000"* reads exactly like a model that calculated it.
 - **Streamed** token by token over SSE, with a chip showing which query is running.
+- **Check the source.** Expand the queries below a reply to see the period and open matching transactions when the original filters can be reproduced.
+- **Private mode** hides the conversation, titles and draft until you explicitly reveal the chat. Closing the panel hides it again.
 - **Conversations persist** per user and are recoverable after a reload. Tool results are deliberately *not* stored or replayed — a follow-up makes the assistant re-query rather than answer a new question from an old query's data.
 - **Settings → Assistant** shows token consumption from chat and automatic import summaries, with separate answer/summary counts, lets you add custom instructions for chat, and caps spend with a shared rate limit and monthly token budget.
 - Reuses the `OPENAI_*` credentials. With those unset the launcher does not appear at all, rather than offering a button that can only return 503.
@@ -229,13 +232,13 @@ Categories, tags and accounts are editable from Settings, along with the connect
 
 | Spending dashboard | Trends & cash flow |
 | :--: | :--: |
-| <img src="docs/screenshots/finances.png" alt="Finances overview: filters, KPIs, category and merchant donuts"> | <img src="docs/screenshots/analytics.png" alt="Analytics: monthly evolution, breakdown by account and Sankey cash flow"> |
-| Filter bar, period KPIs, category and merchant donuts, and the daily spending heatmap below. | Monthly income vs expenses, breakdown by account, and a Sankey of where the money went. |
+| <img src="docs/screenshots/finances.png" alt="Finances: period filters, net income, spending by category and top merchants"> | <img src="docs/screenshots/analytics.png" alt="Trends: monthly income and spending, breakdown by account and Sankey cash flow"> |
+| Category bars show a share of spending. Merchant percentages refer to the displayed ranking. | Compare income and expenses over time, by account and by destination. |
 
 | Investments | Talk to your finances |
 | :--: | :--: |
-| <img src="docs/screenshots/investments.png" alt="Combined investments overview with allocation donuts"> | <img src="docs/screenshots/assistant.png" alt="Assistant panel answering an investment projection question"> |
-| Total value, contributions and gain/loss across providers, with allocation by provider and by asset class. | A read-only chat over your own data. Projections are deterministic compound interest, never a number the model made up. |
+| <img src="docs/screenshots/investments.png" alt="Combined portfolio with provider cards and asset allocation"> | <img src="docs/screenshots/assistant.png" alt="Spending answer with the selected period and links to matching transactions"> |
+| Value, cost basis and gain/loss by provider, with a single breakdown by asset class. | Check a spending answer against the transactions behind it. |
 
 | Indexa Capital — live API | Fidelity ESPP — statement import |
 | :--: | :--: |
@@ -245,7 +248,7 @@ Categories, tags and accounts are editable from Settings, along with the connect
 | Mortgage | Prepayment simulator |
 | :--: | :--: |
 | <img src="docs/screenshots/mortgage.png" alt="Mortgage page: outstanding debt, LTV, balance curve and amortization schedule"> | <img src="docs/screenshots/mortgage-simulator.png" alt="Prepayment simulator comparing interest saved against investing the same money"> |
-| Outstanding debt, capital repaid, LTV, the balance curve and the instalment split that flips from interest to capital over the years. | What an overpayment would actually buy you — and whether investing that money instead would have bought more. |
+| Outstanding debt, capital repaid, LTV, the balance curve and the instalment split that flips from interest to capital over the years. | Compare a prepayment with an investment scenario using a stated rate, fee and time horizon. |
 
 > 📌 **Footer note on every image above: this is demo data.** All the figures come from
 > [demo.finlytics.drdonoso.com](https://demo.finlytics.drdonoso.com) — a synthetic dataset

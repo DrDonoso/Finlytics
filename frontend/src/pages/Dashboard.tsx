@@ -1,431 +1,232 @@
-import { useMemo, useState } from 'react'
-import type { MouseEvent, ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import {
-  useAccounts, useByAccount, useCombinedOverview, useMortgageNetWorth,
+  useAccounts, useByAccount, useByMonth, useCombinedOverview, useMortgageNetWorth,
   useOverview, useOverviewMonths, useStatementReminder,
 } from '../api/queries'
 import { errorMessage } from '../api/errors'
+import type { MonthSummary } from '../api/types'
+import CardHeader from '../components/CardHeader'
+import ImportLauncher from '../components/ImportLauncher'
+import InfoTip from '../components/InfoTip'
 import InvestmentSnapshotCard from '../components/InvestmentSnapshotCard'
+import KpiCards from '../components/KpiCards'
 import Modelo720Banner from '../components/Modelo720Banner'
 import MortgageSnapshotCard from '../components/MortgageSnapshotCard'
-import { Private } from '../components/Money'
-import { formatCurrency, formatNumber, formatPercent, langLocale, useT } from '../i18n'
-import type { Lang } from '../i18n'
+import Money, { Percent, Private } from '../components/Money'
+import QueryFailure from '../components/QueryFailure'
+import { IconAlert, IconArrowRight, IconBank, IconCard, IconLoading, IconPiggy } from '../components/icons'
 import { useNotifications } from '../contexts/NotificationsContext'
 import { IS_DEMO } from '../demo/config'
-import { savingsRate } from '../utils/comparison'
-import {
-  IconInfo, IconAlert, IconLoading, IconArrowUpRight, IconArrowDownRight,
-} from '../components/icons'
+import { useToday } from '../hooks/useToday'
+import { useT } from '../i18n'
+import { closedPeriod, formatMonth, monthRange } from '../utils'
+import { previousCalendarMonth, savingsRate } from '../utils/comparison'
+import { isoDate } from '../utils/dates'
 
-function formatEur(value: number | null | undefined, lang: Lang): string {
-  if (value === null || value === undefined) return '—'
-  return formatCurrency(value, lang)
-}
-
-function signedPercent(value: number | null, lang: Lang): string {
-  if (value === null) return '—'
-  return formatPercent(value, lang, { signed: true })
-}
-
-function signedCurrency(value: number | null, lang: Lang): string {
-  if (value === null) return '—'
-  return `${value >= 0 ? '+' : ''}${formatEur(value, lang)}`
-}
-
-function accountKey(name: string): string {
-  return name.trim().toLowerCase()
-}
-
-/** Full `from`/`to` range for a "YYYY-MM" month, used to filter the summary. */
-function monthRange(ym: string): { from: string; to: string } {
-  const [year, month] = ym.split('-').map(Number)
-  const lastDay = new Date(year, month, 0).getDate()
-  return { from: `${ym}-01`, to: `${ym}-${String(lastDay).padStart(2, '0')}` }
-}
-
-function formatMonthLabel(ym: string, lang: Lang): string {
-  const [year, month] = ym.split('-').map(Number)
-  const locale = langLocale(lang)
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long' }).format(
-    new Date(year, month - 1, 1),
-  )
-  return `${monthLabel.charAt(0).toLocaleUpperCase(locale)}${monthLabel.slice(1)} ${year}`
-}
-
-function PortalTooltipButton({
-  text,
-  className,
-  children,
-  ariaLabel,
-  onClick,
-}: {
-  text: string
-  className: string
-  children: ReactNode
-  ariaLabel?: string
-  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
-}) {
-  const [openTip, setOpenTip] = useState<{ text: string; x: number; y: number } | null>(null)
-
-  const open = (target: HTMLElement) => {
-    const r = target.getBoundingClientRect()
-    setOpenTip({ text, x: r.left + r.width / 2, y: r.top })
-  }
-
+function MonthlyNet({ data, start }: { data: MonthSummary[]; start: string }) {
+  const { locale, t, formatCompactCurrency } = useT()
+  const [year, month] = start.split('-').map(Number)
+  const maximum = Math.max(1, ...data.map(item => Math.abs(item.net)))
+  const monthName = new Intl.DateTimeFormat(locale, { month: 'short' })
   return (
-    <>
-      <button
-        className={className}
-        type="button"
-        aria-label={ariaLabel ?? text}
-        onClick={onClick}
-        onKeyDown={event => event.stopPropagation()}
-        onMouseEnter={e => open(e.currentTarget)}
-        onFocus={e => open(e.currentTarget)}
-        onMouseLeave={() => setOpenTip(null)}
-        onBlur={() => setOpenTip(null)}
-      >
-        {children}
-      </button>
-      {openTip && createPortal(
-        <div
-          role="tooltip"
-          style={{
-            position: 'fixed',
-            left: openTip.x,
-            top: openTip.y - 10,
-            transform: 'translate(-50%, -100%)',
-            zIndex: 4000,
-            pointerEvents: 'none',
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
-            padding: '10px 12px',
-            maxWidth: '240px',
-            width: 'max-content',
-            fontSize: '12px',
-            lineHeight: 1.5,
-            color: 'var(--text-muted)',
-            textAlign: 'left',
-            fontWeight: 400,
-            whiteSpace: 'normal',
-          }}
-        >
-          {openTip.text}
-        </div>,
-        document.body,
-      )}
-    </>
-  )
-}
-
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <PortalTooltipButton text={text} className="inv-info-tip dashboard-info-tip">
-      <IconInfo size={13} />
-    </PortalTooltipButton>
-  )
-}
-
-function StatementWarning({ label, text }: { label: string; text: string }) {
-  return (
-    <PortalTooltipButton
-      text={text}
-      ariaLabel={label}
-      className="dashboard-statement-warning"
-      onClick={event => event.stopPropagation()}
-    >
-      <IconAlert size={14} />
-    </PortalTooltipButton>
-  )
-}
-
-/**
- * Change in percentage points between two rates.
- *
- * Displayed as `pp` rather than `%` intentionally: the relative change between
- * two percentages is easily misread (going from 10% to 12% is +2 pp, not "+20%").
- */
-function DeltaPill({ points, label }: { points: number | null; label: string }) {
-  const { lang } = useT()
-  if (points === null) return null
-  const rounded = Number(points.toFixed(1))
-  const tone = rounded > 0 ? 'is-good' : rounded < 0 ? 'is-bad' : 'is-flat'
-  const Arrow = rounded > 0 ? IconArrowUpRight : rounded < 0 ? IconArrowDownRight : null
-  return (
-    <div className={`dashboard-kpi-delta ${tone}`}>
-      {Arrow && <Arrow size={12} />}
-      <span className="num">{formatNumber(rounded, lang, { signed: true })} pp</span>
-      <span className="dashboard-kpi-delta__label">{label}</span>
+    <div className="net-chart">
+      {Array.from({ length: 6 }, (_, offset) => {
+        const date = new Date(year, month + offset - 1, 1)
+        const key = isoDate(date).slice(0, 7)
+        const row = data.find(item => item.month === key)
+        const range = monthRange(key)
+        return (
+          <div className="net-column" key={key}>
+            {row ? (
+              <Link to={`/finances?from=${range.from}&to=${range.to}`} className={`net-bar${row.net < 0 ? ' negative' : ''}`}>
+                <span className="sr-only">{formatMonth(key, locale)}</span>
+                <span className="net-mark" style={{ height: `${Math.abs(row.net) / maximum * 38}%` }}>
+                  <Money value={row.net} signed className="net-exact" />
+                  <Private className="net-compact">{formatCompactCurrency(row.net)}</Private>
+                </span>
+              </Link>
+            ) : <span className="net-gap"><span className="sr-only">{t.dashboardMissingMonth}</span>—</span>}
+            <span>{monthName.format(date)}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
 export default function Dashboard() {
-  const { t, lang } = useT()
-  const navigate = useNavigate()
+  const { t, locale } = useT()
+  const today = useToday()
   const { notifications } = useNotifications()
+  const accounts = useAccounts()
+  const overview = useOverview()
+  const investments = useCombinedOverview()
+  const balances = useByAccount()
+  const months = useOverviewMonths()
+  const reminder = useStatementReminder()
+  const mortgage = useMortgageNetWorth()
+  const history = months.data?.months ?? []
+  const period = closedPeriod(history, today)
+  const latest = period.to.slice(0, 7)
+  const currentRange = monthRange(latest)
+  const previousRange = previousCalendarMonth(currentRange.from)
+  const prior = previousRange?.from.slice(0, 7)
+  const hasMonth = history.includes(latest)
+  const hasPrior = !!prior && history.includes(prior)
+  const current = useOverview(currentRange, { enabled: hasMonth })
+  const trend = useByMonth(period, { enabled: hasMonth })
+  const count = history.length
+  const average = overview.data && count ? overview.data.net / count : null
+  const rate = overview.data ? savingsRate(overview.data) : null
+  const firstUse = !IS_DEMO && accounts.isSuccess && !accounts.data.length
+  const accountNames = new Map(accounts.data?.map(account => [account.name, account]))
+  const pending = reminder.data
+  const pendingMonth = pending?.year != null && pending.month != null
+    ? formatMonth(`${pending.year}-${String(pending.month).padStart(2, '0')}`, locale) : null
 
-  // Stable empty array: `?? []` inline creates a new reference each render and would invalidate downstream deps.
-  const EMPTY: never[] = useMemo(() => [], [])
-
-  const accountsQuery = useAccounts()
-  const overviewQuery = useOverview()
-  const investmentsQuery = useCombinedOverview()
-  const byAccountQuery = useByAccount()
-  const monthsQuery = useOverviewMonths()
-  const reminderQuery = useStatementReminder()
-  const mortgageQuery = useMortgageNetWorth()
-
-  const accounts = accountsQuery.data ?? EMPTY
-  const byAccount = byAccountQuery.data ?? EMPTY
-  const overview = overviewQuery.data ?? null
-  const monthList = monthsQuery.data?.months ?? EMPTY
-  const statementReminder = reminderQuery.data ?? null
-
-  const accountsError = accountsQuery.error ? errorMessage(accountsQuery.error, t) : null
-  const byAccountError = byAccountQuery.error ? errorMessage(byAccountQuery.error, t) : null
-
-  // Compares the savings rate of the two most recent months that have data.
-  // These are real backend figures, not estimates: if only one month exists
-  // we show no delta rather than fabricating a baseline.
-  const hasTwoMonths = monthList.length >= 2
-  const prevMonth = hasTwoMonths ? monthList[monthList.length - 2] : null
-  const curMonth = hasTwoMonths ? monthList[monthList.length - 1] : null
-  const curRange = useMemo(() => (curMonth ? monthRange(curMonth) : undefined), [curMonth])
-  const prevRange = useMemo(() => (prevMonth ? monthRange(prevMonth) : undefined), [prevMonth])
-  const curSavingsQuery = useOverview(curRange, { enabled: hasTwoMonths })
-  const prevSavingsQuery = useOverview(prevRange, { enabled: hasTwoMonths })
-
-  /** Savings-rate shift (in pp) from the previous month to the most recent month with data. */
-  const savingsRateShift = useMemo(() => {
-    if (!hasTwoMonths || !curSavingsQuery.data || !prevSavingsQuery.data) return null
-    const current = savingsRate(curSavingsQuery.data)
-    const previous = savingsRate(prevSavingsQuery.data)
-    if (current === null || previous === null) return null
-    return current - previous
-  }, [hasTwoMonths, curSavingsQuery.data, prevSavingsQuery.data])
-
-  const monthsCount = monthList.length > 0 ? monthList.length : null
-  const allTimeSavingsRate = overview ? savingsRate(overview) : null
-
-  const averageMonthlyNet = overview && monthsCount && monthsCount > 0
-    ? overview.net / monthsCount
-    : null
-
-  const averageMonthlyNetClass = averageMonthlyNet == null ? '' : averageMonthlyNet >= 0 ? 'inv-kpi-card__value--pos' : 'inv-kpi-card__value--neg'
-
-  const accountByName = new Map(accounts.map(account => [accountKey(account.name), account]))
-  const accountNetTotal = byAccount.reduce((sum, row) => sum + row.net, 0)
-  const investmentsValue = investmentsQuery.data?.total_value_eur ?? 0
-
-  // Partial degradation: a failure in one source must not hide the others, and a
-  // missing source is flagged rather than counted as zero. A silent zero for the
-  // mortgage would overstate net worth by the whole outstanding debt.
-  const investmentsFailed = Boolean(investmentsQuery.error)
-  const investmentsIncomplete = !investmentsFailed && Boolean(investmentsQuery.data?.partial)
-  const mortgageFailed = Boolean(mortgageQuery.error)
-  const accountsPending = byAccountQuery.isPending || Boolean(byAccountQuery.error)
-  const netWorthPending = accountsPending || investmentsQuery.isPending || mortgageQuery.isPending
-  // Mortgages only contribute when the user left them included; the endpoint already filters.
-  const mortgageNetWorth = mortgageQuery.data
-  const mortgageContribution = mortgageFailed ? 0 : mortgageNetWorth?.net_contribution ?? 0
-  const hasMortgage = (mortgageNetWorth?.count ?? 0) > 0
-  const totalNetWorth =
-    accountNetTotal + (investmentsFailed ? 0 : investmentsValue) + mortgageContribution
-  const missingStatementAccountIds = statementReminder?.year != null && statementReminder.month != null
-    ? new Set(statementReminder.missing_account_ids)
-    : new Set<number>()
-  const statementReminderMonthLabel = statementReminder?.year != null && statementReminder.month != null
-    ? formatMonthLabel(`${statementReminder.year}-${String(statementReminder.month).padStart(2, '0')}`, lang)
-    : null
+  const balance = balances.data?.reduce((sum, row) => sum + row.net, 0)
+  const portfolio = investments.isError ? null : investments.data?.total_value_eur
+  const equity = mortgage.isError ? null : mortgage.data?.net_contribution
+  const ready = balance != null && !balances.isError && !investments.isPending && !mortgage.isPending
+  const espp = notifications.find(n => n.source === 'espp')
+  const esppPeriod = typeof espp?.title_args.period === 'string' ? espp.title_args.period : null
+  const incompleteHistory = hasMonth && (latest !== isoDate(new Date(today.getFullYear(), today.getMonth(), 0)).slice(0, 7)
+    || !hasPrior || (trend.data && trend.data.length < 6))
 
   return (
-    <main className="dashboard">
-      <h1 className="sr-only">{t.navHome}</h1>
-      <div className="inv-kpi-strip dashboard-kpi-strip">
-        {/* Net worth gets the brand gradient — it is the headline figure for the whole app. */}
-        <div className="inv-kpi-card dashboard-kpi-hero">
-          <div className="inv-kpi-card__label">{t.dashboardKpiTotalNet}</div>
-          <div className="inv-kpi-card__value">
-            {netWorthPending ? '—' : <Private>{formatEur(totalNetWorth, lang)}</Private>}
-          </div>
-          {!netWorthPending && (
-            <div className="dashboard-kpi-breakdown">
-              <span>
-                <span className="dashboard-kpi-breakdown__label">{t.dashboardNetWorthAccounts}</span>
-                <Private>{formatEur(accountNetTotal, lang)}</Private>
-              </span>
-              <span>
-                <span className="dashboard-kpi-breakdown__label">{t.dashboardNetWorthInvestments}</span>
-                {investmentsFailed
-                  ? <span className="dashboard-kpi-breakdown__missing">{t.dashboardNetWorthUnavailable}</span>
-                  : <Private>{formatEur(investmentsValue, lang)}</Private>}
-              </span>
-              {(hasMortgage || mortgageFailed) && (
-                <span>
-                  <span className="dashboard-kpi-breakdown__label">{t.dashboardNetWorthMortgage}</span>
-                  {mortgageFailed
-                    ? <span className="dashboard-kpi-breakdown__missing">{t.dashboardNetWorthUnavailable}</span>
-                    : <Private>{formatEur(mortgageContribution, lang)}</Private>}
-                </span>
-              )}
-            </div>
-          )}
-          {!netWorthPending && investmentsFailed && (
-            <div className="dashboard-kpi-hero__notice">
-              <IconAlert size={13} />
-              <span>{t.dashboardNetWorthPartial}</span>
-            </div>
-          )}
-          {!netWorthPending && investmentsIncomplete && (
-            <div className="dashboard-kpi-hero__notice">
-              <IconAlert size={13} />
-              <span>{t.dashboardNetWorthPartialInvestments}</span>
-            </div>
-          )}
-          {!netWorthPending && mortgageFailed && (
-            <div className="dashboard-kpi-hero__notice">
-              <IconAlert size={13} />
-              <span>{t.dashboardNetWorthPartialMortgage}</span>
-            </div>
-          )}
+    <main className="dashboard home-page">
+      <div className="page-heading">
+        <div>
+          <h1>{t.navHome}</h1>
+          <p>{new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(today)}</p>
         </div>
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-card__label dashboard-kpi-label">
-            <span>{t.dashboardKpiSavingsRate}</span>
-            <InfoTooltip text={t.dashboardKpiSavingsRateInfo} />
-          </div>
-          <div className="inv-kpi-card__value">
-            {overviewQuery.isPending ? '—' : overviewQuery.error ? '—' : signedPercent(allTimeSavingsRate, lang)}
-          </div>
-          <DeltaPill points={savingsRateShift} label={t.dashboardSavingsRateVsPrevMonth} />
-        </div>
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-card__label dashboard-kpi-label">
-            <span>{t.dashboardKpiAverageMonthlyNet}</span>
-            <InfoTooltip text={t.dashboardKpiAverageMonthlyNetInfo} />
-          </div>
-          <div className={`inv-kpi-card__value ${averageMonthlyNetClass}`}>
-            {overviewQuery.isPending || monthsQuery.isPending || overviewQuery.error || monthsQuery.error
-              ? '—'
-              : averageMonthlyNet === null
-                ? '—'
-                : <><Private>{signedCurrency(averageMonthlyNet, lang)}</Private> {t.dashboardPerMonthSuffix}</>}
-          </div>
-          {monthsCount !== null && monthsCount > 0 && (
-            <div className="dashboard-kpi-delta is-flat">
-              <span className="dashboard-kpi-delta__label">{t.dashboardMonthsTracked(monthsCount)}</span>
-            </div>
-          )}
-        </div>
+        {!firstUse && <ImportLauncher />}
       </div>
+      {firstUse && (
+        <div className="card onboarding">
+          <CardHeader title={t.dashboardAccountsEmpty} />
+          <p>{t.importFileHelp}</p>
+          <div className="dashboard-header-actions">
+            <ImportLauncher label={t.dashboardFirstImport} />
+            <Link className="btn-secondary" to="/settings/accounts?create=1">{t.dashboardCreateAccount}</Link>
+          </div>
+        </div>
+      )}
+      {!IS_DEMO && espp && (
+        <div className="espp-reminder-banner" role="alert">
+          <span className="espp-reminder-banner__text"><IconAlert size={16} /> {t.esppReminderBanner(esppPeriod)}</span>
+          <Link to="/investments/fidelity-espp?import=1" className="espp-reminder-banner__link">{t.esppReminderAction}</Link>
+        </div>
+      )}
+      <Modelo720Banner showLink />
+      <div className="home-grid">
+        <div className="card dashboard-kpi-hero">
+          <CardHeader title={t.dashboardKpiTotalNet} />
+          <div className="inv-kpi-card__value">
+            <Money value={ready ? balance + (portfolio ?? 0) + (equity ?? 0) : null} />
+          </div>
+          {ready && (
+            <dl className="dashboard-kpi-breakdown">
+              <div><dt>{t.dashboardNetWorthAccounts}</dt><dd><Money value={balance} /></dd></div>
+              <div>
+                <dt>{t.dashboardNetWorthInvestments}</dt>
+                <dd>{portfolio == null ? <span className="dashboard-kpi-breakdown__missing">{t.dashboardNetWorthUnavailable}</span> : <Money value={portfolio} />}</dd>
+              </div>
+              {(mortgage.isError || !!mortgage.data?.count) && (
+                <div>
+                  <dt>{t.dashboardNetWorthMortgage}</dt>
+                  <dd>{equity == null ? <span className="dashboard-kpi-breakdown__missing">{t.dashboardNetWorthUnavailable}</span> : <Money value={equity} />}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {ready && (investments.isError || investments.data?.partial) && (
+            <div role="status" className="dashboard-kpi-hero__notice">
+              <IconAlert size={16} />{investments.isError ? t.dashboardNetWorthPartial : t.dashboardNetWorthPartialInvestments}
+            </div>
+          )}
+          {ready && mortgage.isError && (
+            <div role="status" className="dashboard-kpi-hero__notice"><IconAlert size={16} />{t.dashboardNetWorthPartialMortgage}</div>
+          )}
+        </div>
+        {months.error || current.error ? (
+          <QueryFailure message={t.statementSummaryError} retry={months.error ? months.refetch : current.refetch} />
+        ) : hasMonth && current.data ? (
+          <KpiCards overview={current.data} params={currentRange} hasPrevious={hasPrior}
+            action={<Link className="card-link" to={`/finances?from=${currentRange.from}&to=${currentRange.to}`}>{t.viewFinances} <IconArrowRight size={15} /></Link>} />
+        ) : (
+          <div className="card state-box">{months.isPending || hasMonth ? t.loading : t.dashboardNoClosedMonth}</div>
+        )}
 
-      <div className="card dashboard-accounts-card">
-        <h2 className="card-title">{t.dashboardAccountsTitle}</h2>
-        {accountsQuery.isPending || byAccountQuery.isPending ? (
-          <div className="state-box">
-            <IconLoading size={18} />
-            <span>{t.loading}</span>
-          </div>
-        ) : accountsError || byAccountError ? (
-          <div className="state-box error">
-            <IconAlert size={18} />
-            <span>{accountsError ?? byAccountError}</span>
-          </div>
-        ) : byAccount.length > 0 ? (
-          <div className="cat-table-wrap dashboard-accounts-table-wrap">
-            <table className="cat-table dashboard-accounts-table">
-              <thead>
-                <tr>
-                  <th className="cat-th-name">{t.dashboardAccountsAccount}</th>
-                  <th className="cat-th-num">{t.dashboardAccountsNet}</th>
-                  <th className="cat-th-num">{t.dashboardAccountsAvgMonthlyExpense}</th>
-                </tr>
-              </thead>
+        <div className="card dashboard-accounts-card">
+          <CardHeader title={t.dashboardAccountsTitle} action={
+            <Link className="card-link" to="/transactions">{t.btnViewTransactions} <IconArrowRight size={15} /></Link>
+          } />
+          {accounts.isPending || balances.isPending ? (
+            <div className="state-box"><IconLoading size={18} />{t.loading}</div>
+          ) : accounts.error || balances.error ? (
+            <QueryFailure message={errorMessage(accounts.error ?? balances.error, t)} retry={accounts.error ? accounts.refetch : balances.refetch} />
+          ) : balances.data.length ? (
+            <table className="dashboard-accounts-table">
+              <thead><tr>
+                <th>{t.dashboardAccountsAccount}</th>
+                <th>{t.dashboardAccountsAvgMonthlyExpense}</th>
+                <th>{t.dashboardAccountsNet}</th>
+              </tr></thead>
               <tbody>
-                {byAccount.map(row => {
-                  const account = accountByName.get(accountKey(row.account))
-                  const rowKey = account?.id ?? row.account
-                  const netCls = row.net >= 0 ? 'inv-kpi-card__value--pos' : 'inv-kpi-card__value--neg'
-                  const averageMonthlyExpense = monthsCount && monthsCount > 0 ? row.expense / monthsCount : null
-                  const href = account ? `/finances?account_id=${account.id}` : null
+                {balances.data.map(row => {
+                  const account = accountNames.get(row.account)
+                  const Icon = account?.type === 'savings' ? IconPiggy : account?.type === 'credit' || account?.type === 'card' ? IconCard : IconBank
                   return (
-                    <tr
-                      key={rowKey}
-                      className={`cat-row dashboard-account-row${href ? '' : ' dashboard-account-row--disabled'}`}
-                      onClick={() => href && navigate(href)}
-                    >
-                      <td className="cat-td-name dashboard-account-cell-name">
-                        <div className="dashboard-account-name-cell">
-                          <div className="dashboard-account-name-line">
-                            {href ? (
-                              <Link
-                                to={href}
-                                className="dashboard-account-name dashboard-account-link"
-                                onClick={event => event.stopPropagation()}
-                              >
-                                {account?.name}
-                              </Link>
-                            ) : (
-                              <span className="dashboard-account-name">{row.account}</span>
-                            )}
-                            {account && statementReminderMonthLabel && missingStatementAccountIds.has(account.id) && (
-                              <StatementWarning
-                                label={t.dashboardStatementMissingLabel}
-                                text={t.dashboardStatementMissingTooltip(statementReminderMonthLabel)}
-                              />
-                            )}
+                    <tr key={account?.id ?? row.account}>
+                      <td className="account-cell">
+                        <div className="account-identity">
+                          <span className="account-symbol"><Icon size={18} /></span>
+                          <div>
+                            {account ? <Link to={`/finances?account_id=${account.id}`}>{row.account}</Link> : row.account}
+                            {account?.account_number_masked && <small>{account.account_number_masked}</small>}
                           </div>
-                          {account?.account_number_masked && (
-                            <span className="dashboard-account-mask">{account.account_number_masked}</span>
+                          {account && pendingMonth && pending?.missing_account_ids.includes(account.id) && (
+                            <InfoTip label={t.dashboardStatementMissingLabel} text={t.dashboardStatementMissingTooltip(pendingMonth)}><IconAlert size={16} /></InfoTip>
                           )}
                         </div>
                       </td>
-                      <td className={`cat-td-num dashboard-account-net private ${netCls}`}>{formatEur(row.net, lang)}</td>
-                      <td className="cat-td-num cat-td-weight dashboard-account-avg">
-                        <span className="dashboard-account-cell-label" aria-hidden="true">{t.dashboardAccountsAvgMonthlyExpense}</span>
-                        {monthsQuery.isPending || monthsQuery.error ? '—' : <Private>{formatEur(averageMonthlyExpense, lang)}</Private>}
+                      <td className="account-average">
+                        <span aria-hidden="true">{t.dashboardAccountsAvgMonthlyExpense}</span>
+                        <Money value={count && !months.error ? row.expense / count : null} currency={row.currency} />
                       </td>
+                      <td className="account-net"><Money value={row.net} currency={row.currency} className={row.net < 0 ? 'expense' : ''} /></td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-          </div>
-        ) : (
-          <div className="state-box">
-            <span>{t.dashboardAccountsEmpty}</span>
-          </div>
-        )}
+          ) : (
+            <p>{t.dashboardAccountsEmpty}</p>
+          )}
+        </div>
+
+        <div className="card trend-card">
+          <CardHeader title={t.dashboardMonthlyTrend} action={
+            <Link className="card-link" to={`/analytics?from=${period.from}&to=${period.to}`}>{t.navAnalytics} <IconArrowRight size={15} /></Link>
+          } />
+          {trend.error || months.error ? (
+            <QueryFailure message={t.statementSummaryError} retry={months.error ? months.refetch : trend.refetch} />
+          ) : hasMonth && trend.data ? (
+            <MonthlyNet data={trend.data} start={period.from} />
+          ) : <p>{months.isPending || hasMonth ? t.loading : t.dashboardNoClosedMonth}</p>}
+          {incompleteHistory && <p className="coverage-note">{t.dashboardCoverage}</p>}
+          {overview.error ? <QueryFailure message={t.statementSummaryError} retry={overview.refetch} /> : count > 0 && (
+            <div className="trend-stats">
+              <span>{t.dashboardMonthsTracked(count)}</span>
+              <span>{t.averageNetShort} <Money value={average} signed />{t.dashboardPerMonthSuffix}<InfoTip text={t.dashboardKpiAverageMonthlyNetInfo} label={t.dashboardKpiAverageMonthlyNet} /></span>
+              <span>{t.savingsShort} <Percent value={rate} /><InfoTip text={t.dashboardKpiSavingsRateInfo} label={t.dashboardKpiSavingsRate} /></span>
+            </div>
+          )}
+        </div>
+        <InvestmentSnapshotCard />
+        <MortgageSnapshotCard />
       </div>
-
-      <InvestmentSnapshotCard />
-
-      <MortgageSnapshotCard />
-
-      {(() => {
-        const activeEspp = notifications.find(n => n.source === 'espp')
-        if (IS_DEMO || !activeEspp) return null
-        const period = typeof activeEspp.title_args.period === 'string' ? activeEspp.title_args.period : null
-        return (
-          <div className="espp-reminder-banner" role="alert">
-            <span className="espp-reminder-banner__text">
-              <IconAlert size={16} />
-              {t.esppReminderBanner(period)}
-            </span>
-            <Link to="/investments/fidelity-espp?import=1" className="espp-reminder-banner__link">
-              {t.esppReminderAction}
-            </Link>
-          </div>
-        )
-      })()}
-
-      <Modelo720Banner showLink />
     </main>
   )
 }

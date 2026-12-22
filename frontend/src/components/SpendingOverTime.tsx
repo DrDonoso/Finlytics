@@ -2,12 +2,14 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
-import type { MonthSummary } from '../api/types'
-import { useT, langLocale } from '../i18n'
+import type { DaySummary, MonthSummary } from '../api/types'
+import { useT } from '../i18n'
 import { IconAlert, IconLoading, IconChartBar } from './icons'
 
 interface Props {
-  data: MonthSummary[]
+  data: MonthSummary[] | DaySummary[]
+  currency?: string
+  daily: boolean
   loading: boolean
   error: string | null
   selectedFlow?: 'expense' | 'income'
@@ -20,10 +22,12 @@ function shortMonth(ym: string, locale: string): string {
   return date.toLocaleDateString(locale, { month: 'short', year: '2-digit' })
 }
 
-export default function SpendingOverTime({ data, loading, error, selectedFlow, onFlowClick }: Props) {
-  const { t, lang, formatCurrency, formatCompactCurrency } = useT()
-  const locale = langLocale(lang)
-  const chartData = data.map(d => ({ ...d, month: shortMonth(d.month, locale) }))
+export default function SpendingOverTime({ data, daily, currency, loading, error, selectedFlow, onFlowClick }: Props) {
+  const { t, locale, formatCurrency, formatCompactCurrency } = useT()
+  const dayLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
+  const chartData = data.map(d => ({
+    ...d, period: 'day' in d ? dayLabel.format(new Date(`${d.day}T12:00:00`)) : shortMonth(d.month, locale),
+  }))
 
   function handleBarClick(flow: 'expense' | 'income') {
     onFlowClick(selectedFlow === flow ? undefined : flow)
@@ -31,7 +35,7 @@ export default function SpendingOverTime({ data, loading, error, selectedFlow, o
 
   return (
     <div className="card overtime-card">
-      <h2 className="card-title">{t.chartOverTime}</h2>
+      <h2 className="card-title">{daily ? t.chartByDay : t.chartOverTime}</h2>
 
       {error && (
         <div className="state-box error">
@@ -55,15 +59,15 @@ export default function SpendingOverTime({ data, loading, error, selectedFlow, o
       )}
 
       {!error && !loading && chartData.length > 0 && (
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={260}>
           <BarChart data={chartData} margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
             <XAxis
-              dataKey="month"
+              dataKey="period"
               tick={{ fontSize: 12, fill: 'var(--text-muted)' as string }}
             />
             <YAxis
-              tickFormatter={v => formatCompactCurrency(Number(v))}
+              tickFormatter={v => formatCompactCurrency(Number(v), currency)}
               tick={{ fontSize: 12, fill: 'var(--text-muted)' as string }}
               axisLine={false}
               tickLine={false}
@@ -73,7 +77,7 @@ export default function SpendingOverTime({ data, loading, error, selectedFlow, o
               contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 }}
               labelStyle={{ color: 'var(--text)' }}
               itemStyle={{ color: 'var(--text)' }}
-              formatter={value => formatCurrency(Number(value))}
+              formatter={value => formatCurrency(Number(value), currency)}
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Bar

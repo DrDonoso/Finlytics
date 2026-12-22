@@ -64,35 +64,35 @@
   --bg: #f4f6f9;
   --surface: #ffffff;
   --border: #e3e8ef;
-  --text: #16202e;
-  --text-muted: #5a6577;
-  --primary: #1a4d8f;
-  --primary-rgb: 26, 77, 143;
+  --text: #122c43;
+  --text-muted: #53677a;
+  --primary: #164f89;
+  --primary-rgb: 22, 79, 137;
   --primary-hover: #123a6b;
   --primary-bright: #4a8fd4;
   --primary-contrast: #fff;
   /* --income / --expense colour TEXT, so they must clear 4.5:1 on the white
      surface and on their own 10–15% tints (the returns matrix). Chart marks
      only need 3:1 and keep the brighter brand hue through the -fill tokens. */
-  --expense: #b43c32;
+  --expense: #b33f35;
   --expense-rgb: 194, 69, 58;
   --expense-bright: #dd7a70;
   --expense-fill: #c2453a;
-  --income: #08735a;
+  --income: #05715d;
   --income-rgb: 14, 157, 118;
   --income-bright: #2ec49a;
-  --income-fill: #0e9d76;
+  --income-fill: #17846f;
   --net-pos: #1a4d8f;
   --net-neg: #b43c32;
-  --radius: 12px;
-  --shadow: 0 1px 2px rgba(18, 58, 107, 0.05), 0 1px 3px rgba(18, 58, 107, 0.04);
+  --radius: 16px;
+  --shadow: 0 1px 3px rgba(18, 58, 107, 0.04);
   --shadow-hero: 0 6px 20px -6px rgba(18, 58, 107, 0.32);
   --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Every number uses this stack: monospace with tabular digits */
+  /* Tabular figures in dense columns. */
   --font-num: 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
-  --sidebar-width: 240px;
-  --topbar-height: 52px;
-  --bottom-nav-height: 56px;
+  --sidebar-width: 220px;
+  --topbar-height: 60px;
+  --bottom-nav-height: 64px;
   /* Height of fixed chrome along the bottom edge (the compact bottom nav),
      so toasts and the drawer can clear it. Zero wherever there is none. */
   --chrome-bottom: 0px;
@@ -104,6 +104,8 @@
   --text-md: 15px;
   --text-lg: 18px;
   --text-xl: 22px;
+  --text-title: clamp(25px, 2.3vw, 30px);
+  --text-amount: clamp(23px, 2vw, 28px);
   /* ── Spacing (4px grid) ── */
   --space-1: 4px;
   --space-2: 8px;
@@ -112,6 +114,7 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-page: clamp(16px, 2.5vw, 40px);
   --focus-ring: 2px solid var(--primary);
   /* ── Warning family ── */
   --warning: #b7791f;
@@ -137,12 +140,6 @@
   --primary-bright: #34d399;
   --primary-contrast: #fff;
   --brand-gradient: linear-gradient(135deg, #064e3b 0%, #047857 48%, #34d399 100%);
-  --income: #047857;
-  --income-rgb: 4, 120, 87;
-  --income-bright: #34d399;
-  --expense: #b03a2c;
-  --expense-rgb: 176, 58, 44;
-  --expense-bright: #d97a6c;
 }
 [data-palette="violet"] {
   --primary: #6d3ad4;
@@ -151,12 +148,6 @@
   --primary-bright: #a78bfa;
   --primary-contrast: #fff;
   --brand-gradient: linear-gradient(135deg, #3b1d78 0%, #6d3ad4 48%, #22b8a6 100%);
-  --income: #0f766e;
-  --income-rgb: 15, 118, 110;
-  --income-bright: #5eead4;
-  --expense: #b0304f;
-  --expense-rgb: 176, 48, 79;
-  --expense-bright: #e26e8a;
 }
 [data-palette="amber"] {
   --primary: #b45309;
@@ -165,12 +156,6 @@
   --primary-bright: #fbbf24;
   --primary-contrast: #fff;
   --brand-gradient: linear-gradient(135deg, #7c2d12 0%, #b45309 48%, #d9a520 100%);
-  --income: #4d7c0f;
-  --income-rgb: 77, 124, 15;
-  --income-bright: #a3e635;
-  --expense: #a8341a;
-  --expense-rgb: 168, 52, 26;
-  --expense-bright: #e0785c;
 }
 [data-palette="contrast"] {
   --primary: #111827;
@@ -179,73 +164,46 @@
   --primary-bright: #334155;
   --primary-contrast: #fff;
   --brand-gradient: linear-gradient(135deg, #000000 0%, #1f2937 48%, #4b5563 100%);
-  --income: #14532d;
-  --income-rgb: 20, 83, 45;
-  --income-bright: #86efac;
-  --expense: #8f1d13;
-  --expense-rgb: 143, 29, 19;
-  --expense-bright: #d4776b;
 }
 
-[data-theme="dark"][data-palette="emerald"] {
+[data-theme="dark"][data-palette="emerald"], [data-theme="dark"] [data-palette="emerald"] {
   --primary: #34d399;
   --primary-rgb: 52, 211, 153;
   --primary-hover: #10b981;
   --primary-bright: #6ee7b7;
   --primary-contrast: #052e16;
   --brand-gradient: linear-gradient(135deg, #043d2e 0%, #0a7a5c 48%, #34d399 100%);
-  --income: #34d399;
-  --income-rgb: 52, 211, 153;
-  --income-bright: #6ee7b7;
-  --expense: #f4806f;
-  --expense-rgb: 244, 128, 111;
-  --expense-bright: #f8a99d;
 }
-[data-theme="dark"][data-palette="violet"] {
+[data-theme="dark"][data-palette="violet"], [data-theme="dark"] [data-palette="violet"] {
   --primary: #a78bfa;
   --primary-rgb: 167, 139, 250;
   --primary-hover: #8b5cf6;
   --primary-bright: #c4b5fd;
   --primary-contrast: #2e1065;
   --brand-gradient: linear-gradient(135deg, #2b1259 0%, #6d3ad4 48%, #2ed3c4 100%);
-  --income: #6ee7b7;
-  --income-rgb: 110, 231, 183;
-  --income-bright: #99f6e4;
-  --expense: #f4809a;
-  --expense-rgb: 244, 128, 154;
-  --expense-bright: #f8a9bb;
 }
-[data-theme="dark"][data-palette="amber"] {
+[data-theme="dark"][data-palette="amber"], [data-theme="dark"] [data-palette="amber"] {
   --primary: #fbbf24;
   --primary-rgb: 251, 191, 36;
   --primary-hover: #f59e0b;
   --primary-bright: #fde68a;
   --primary-contrast: #451a03;
   --brand-gradient: linear-gradient(135deg, #4a1d09 0%, #a2560c 48%, #fbbf24 100%);
-  --income: #a3e635;
-  --income-rgb: 163, 230, 53;
-  --income-bright: #bef264;
-  --expense: #fb923c;
-  --expense-rgb: 251, 146, 60;
-  --expense-bright: #fdba74;
 }
-[data-theme="dark"][data-palette="contrast"] {
+[data-theme="dark"][data-palette="contrast"], [data-theme="dark"] [data-palette="contrast"] {
   --primary: #f8fafc;
   --primary-rgb: 248, 250, 252;
   --primary-hover: #e2e8f0;
   --primary-bright: #ffffff;
   --primary-contrast: #020617;
   --brand-gradient: linear-gradient(135deg, #1e293b 0%, #475569 48%, #cbd5e1 100%);
-  --income: #86efac;
-  --income-rgb: 134, 239, 172;
-  --income-bright: #bbf7d0;
-  --expense: #fca5a5;
-  --expense-rgb: 252, 165, 165;
-  --expense-bright: #fecaca;
 }
 
 /* ─── Design tokens — Dark (explicit) ────────────────────────────── */
 [data-theme="dark"] {
+  --brand-navy: #b4d9ff;
+  --brand-blue: #7dbdfa;
+  --brand-teal: #54dabc;
   --bg: #0c1420;
   --surface: #131d2c;
   --border: #24334a;
@@ -278,10 +236,7 @@
   --cat-alt-rgb: 167, 139, 250;
 }
 
-/* Only the classic light theme needs a separate chart hue; every other
-   theme's --income / --expense already reads as both text and fill. */
-[data-theme="dark"],
-[data-palette]:not([data-palette="classic"]) {
+[data-theme="dark"] {
   --income-fill: var(--income);
   --expense-fill: var(--expense);
 }
@@ -330,7 +285,8 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
-  font-size: 14px;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -364,11 +320,9 @@ a { color: var(--primary); text-decoration: none; }
   border: 0;
 }
 
-/* Rendered by <Money> and <Percent>, so a figure is monospaced wherever it
-   lands instead of only where its container happens to be allowlisted below. */
 .num {
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ─── Icons (custom set, see components/icons.tsx) ─────────────────── */
@@ -389,29 +343,12 @@ a { color: var(--primary); text-decoration: none; }
   .icon-spin { animation-duration: 2.4s; }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   Numbers — unified system
-
-   Every number in the app is rendered with the monospace stack and tabular
-   digits so table columns always align.  Previously this was scattered across
-   ~18 loose selectors and missing from the largest values
-   (.kpi-value / .inv-kpi-card__value).
-   ═══════════════════════════════════════════════════════════════════════════ */
-/* Note: `:is()` inherits the specificity of its MOST specific argument, so
-   compound selectors are listed separately to avoid inflating the whole group. */
 :is(
-  .kpi-value, .kpi-sub,
-  .inv-kpi-card__value, .inv-kpi-card__sub,
-  .header-kpi-value, .header-kpi-sub, .header-kpi-delta,
   .td-amount, .cat-td-num, .cat-td-weight,
-  .tx-total-value,
   .movers-td-num, .movers-delta,
   .inv-td-num, .inv-td-weight, .inv-td-isin,
-  .returns-value, .inv-summary-value, .inv-metric-value,
-  .inv-donut-legend-pct,
-  .mortgage-snapshot__value, .mortgage-snapshot__side-value,
-  .inv-provider-card__value, .inv-provider-card__gain,
-  .inv-snapshot-total-value, .inv-snapshot-provider-value
+  .returns-value, .inv-summary-value, .inv-donut-legend-pct,
+  .inv-snapshot-provider-value
 ) {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;

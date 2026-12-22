@@ -20,26 +20,31 @@
 
 /* ─── Buttons ─────────────────────────────────────────────────────── */
 .btn-primary {
+  gap: var(--space-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 38px;
+  min-height: 44px;
   padding: 0 18px;
   background: var(--primary);
   color: var(--primary-contrast);
   border: none;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s;
-  white-space: nowrap;
+  white-space: normal;
 }
 .btn-primary:hover:not(:disabled) { opacity: 0.85; }
 .btn-primary:disabled { opacity: 0.45; cursor: default; }
 
 .btn-secondary {
-  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
   padding: 0 18px;
   background: var(--surface);
   color: var(--text);
@@ -53,7 +58,7 @@
 .btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
 
 .btn-outline {
-  height: 30px;
+  min-height: 40px;
   padding: 0 14px;
   background: transparent;
   color: var(--primary);
@@ -149,8 +154,9 @@ dialog.modal-dialog::backdrop {
 }
 .modal-title { font-size: 17px; font-weight: 700; }
 .modal-close {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   border: none;
   background: none;
   color: var(--text-muted);
@@ -173,6 +179,7 @@ dialog.modal-dialog::backdrop {
 }
 .modal-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
@@ -180,6 +187,31 @@ dialog.modal-dialog::backdrop {
   border-top: 1px solid var(--border);
   background: var(--bg);
   flex-shrink: 0;
+}
+
+.modal-footer button {
+  min-height: 44px;
+  height: auto;
+  padding-block: var(--space-2);
+  white-space: normal;
+}
+.confirm-dialog .modal-body, .simulation-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.simulation-fields { border: 0; min-width: 0; margin-block: var(--space-4); }
+.simulation-fields .mortgage-form__grid { width: 100%; }
+.simulation-fields .form-group { min-width: 0; }
+.simulation-fields .date-picker-trigger, .simulation-fields .form-input { width: 100%; min-width: 0; }
+.simulation-fields .form-hint { font-size: var(--text-sm); }
+.amount-label::after { content: " (€)"; }
+@media (max-width: 600px) {
+  .modal-header, .modal-body, .modal-footer { padding: var(--space-4); }
+  .modal-footer { gap: var(--space-2); padding-bottom: max(var(--space-4), env(safe-area-inset-bottom)); }
+  .modal-footer button { flex: 1 1 110px; }
 }
 
 /* ─── Upload form ────────────────────────────────────────────────────── */

@@ -9,42 +9,24 @@
 /* ─── Launcher ─────────────────────────────────────────────────────────── */
 
 .assistant-launcher {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 1200;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: none;
-  border-radius: 50%;
-  background: var(--brand-gradient);
-  color: #fff;
-  box-shadow: var(--shadow-hero);
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  min-width: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--space-3);
+  color: var(--primary);
+  background: var(--surface);
+  font-weight: 590;
+  font-size: var(--text-base);
 }
-
-.assistant-launcher:hover { transform: translateY(-2px); }
-.assistant-launcher:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.assistant-launcher.active { transform: scale(0.94); }
-
-/* Compact layouts: the bottom nav owns the lower edge, so the launcher moves
-   into the top bar instead of floating over content. */
-.assistant-launcher--toolbar {
-  position: static;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  border-radius: 8px;
-  box-shadow: none;
-}
-.assistant-launcher--toolbar:hover { transform: none; filter: brightness(1.08); }
-.assistant-launcher--toolbar:focus-visible { outline-offset: 2px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .assistant-launcher { transition: none; }
-  .assistant-launcher:hover { transform: none; }
+.assistant-launcher:hover, .assistant-launcher.active { background: var(--bg); }
+@media (max-width: 767px) {
+  .assistant-launcher { border: 0; padding: 0; }
+  .assistant-launcher span { display: none; }
 }
 
 /* ─── Overlay ──────────────────────────────────────────────────────────── */
@@ -115,8 +97,8 @@
 .assistant-icon-btn {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -203,6 +185,27 @@
 }
 
 .assistant-msg-body { min-width: 0; flex: 1; font-size: 13.5px; color: var(--text); }
+.assistant-locked {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  text-align: center;
+  flex: 1;
+}
+.assistant-source {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: var(--text-sm);
+  font-style: normal;
+}
+.assistant-source a { display: block; text-decoration: underline; padding-block: var(--space-2); }
+.assistant-msg-tools summary { cursor: pointer; padding-block: var(--space-2); }
 
 .assistant-md-p { margin: 0 0 8px; line-height: 1.55; white-space: pre-wrap; }
 .assistant-md-p:last-child { margin-bottom: 0; }

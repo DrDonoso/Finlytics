@@ -144,7 +144,134 @@ test('the assistant answers from the demo data', async ({ page }) => {
   await expect(panel.locator('.assistant-msg--assistant').last()).toContainText('€')
   await expect(panel.locator('.assistant-error')).toHaveCount(0)
   await expectAccessible(page)
+  await panel.locator('.assistant-msg-tools summary').click()
+  const links = panel.getByRole('link', { name: 'View matching transactions' })
+  await expect(links).toHaveCount(2)
+  await expect(links.first()).toHaveAttribute('href', /\/transactions\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}/)
+  await expect(links.last()).toHaveAttribute('href', /flow=expense/)
+  await links.first().click()
+  await expect(panel).toBeHidden()
+  await expect(page).toHaveURL(/\/transactions\?from=/)
+  await page.locator('.privacy-btn').click()
+  await page.locator('.assistant-launcher').click()
+  await expect(panel.locator('.assistant-messages')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Show chat until closed' }).click()
+  await expect(panel.locator('.assistant-msg--assistant')).toContainText('€')
+  await page.keyboard.press('Escape')
+  await page.locator('.assistant-launcher').click()
+  await expect(panel.locator('.assistant-msg--assistant')).toHaveCount(0)
 })
+
+for (const lang of ['en', 'es']) {
+  test(`finances and the ledger fit without losing the selected account in ${lang}`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)
+    await page.goto('/finances')
+    await signIn(page, lang === 'en' ? 'Log in' : 'Iniciar sesión')
+    await expect(page.locator('.rank-row').first()).toBeVisible()
+    await page.locator('.filter-tag-toggle').click()
+    await expect(page.locator('.tag-toggle-btn').first()).toBeVisible()
+    await page.locator('.filter-bar select').last().selectOption({ index: 1 })
+    await expect(page.locator('.filter-chip').first()).toContainText('Cuenta')
+    const id = new URL(page.url()).searchParams.get('account_id')
+    expect(id).toBeTruthy()
+    for (const width of [1440, 1280, 820, 768, 600, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+    await expect(page.locator('.filter-bar-body')).toBeHidden()
+    await expect(page.locator('.filter-chip').first()).toBeVisible()
+    await expect(page.locator('.hm-cell[tabindex="0"]')).toHaveCount(1)
+    const days = page.locator('button.hm-cell')
+    const headers = await page.locator('.calendar-days > span').evaluateAll(labels => labels.map(span => span.getBoundingClientRect().top))
+    expect(headers).toHaveLength(7)
+    expect(new Set(headers).size).toBe(1)
+    await days.first().focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(days.nth(1)).toBeFocused()
+    await expect(page.locator('.selected-day')).toContainText('€')
+    await page.locator('.mobile-ledger-link').click()
+    await expect(page.locator('.ledger-entry').first()).toBeVisible()
+    const search = new URL(page.url()).searchParams
+    expect(search.get('account_id')).toBe(id)
+    expect(search.get('from')).toBeTruthy()
+    expect(search.get('to')).toBeTruthy()
+    await expect(page.locator('.btn-create-rule')).toHaveCount(0)
+    await page.locator('.ledger-actions select').selectOption('amount:asc')
+    await expect(page.locator('.ledger-list')).toHaveAttribute('aria-busy', 'false')
+    await page.locator('.ledger-entry').first().click()
+    await expect(page.locator('dialog .ledger-detail')).toBeVisible()
+    await page.locator('dialog .btn-primary').click()
+    await expect(page.locator('dialog .amount-cell input')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog')).toHaveCount(0)
+    for (const width of [320, 390, 820, 1199, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      const amount = page.locator('.td-amount:visible').first()
+      await expect(amount).toBeInViewport({ ratio: 1 })
+      expect(await amount.evaluate(element => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getBoundingClientRect().height <= parseFloat(getComputedStyle(element).lineHeight) + 1
+      })).toBe(true)
+    }
+  })
+}
+
+test('the mobile drawer and disclosure controls work from the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/analytics')
+  await signIn(page)
+  await expect(page.locator('.overtime-card .recharts-bar-rectangle').first()).toBeVisible()
+  await expect(page.locator('.overtime-card .recharts-bar-rectangle')).toHaveCount(12)
+  await page.locator('.filter-bar-toggle').click()
+  await page.locator('.filter-group-period select').selectOption('lastMonth')
+  await expect(page.getByRole('heading', { name: 'Daily activity' })).toBeVisible()
+  await expect(page.locator('.cashflow-list button').first()).toBeVisible()
+  await expect(page.locator('.sankey-inner')).toHaveCount(0)
+  await page.getByRole('button', { name: 'View full diagram' }).click()
+  await expect(page.locator('.sankey-inner')).toBeVisible()
+  const more = page.getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  await expect(page.locator('.sidebar-nav a').first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await expect(page.locator('.sidebar')).toHaveAttribute('inert', '')
+})
+
+for (const lang of ['es', 'en']) {
+  test(`account labels, balances and portfolio values stay visible at small widths in ${lang}`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)
+    await page.goto('/')
+    await signIn(page, lang === 'en' ? 'Log in' : 'Iniciar sesión')
+    await expect(page.locator('.dashboard-accounts-table tbody tr').first()).toBeVisible()
+    await expect(page.locator('.net-chart a')).toHaveCount(6)
+    for (const width of [1440, 1280, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      const clipped = await page.locator('.dashboard-accounts-table tbody tr').evaluateAll(rows => rows.some(row => {
+        const name = row.querySelector('.account-identity')!.getBoundingClientRect()
+        const avg = row.querySelector('.account-average')!.getBoundingClientRect()
+        const net = row.querySelector('.account-net .num')!.getBoundingClientRect()
+        return (name.bottom > avg.top && name.right > avg.left) || name.right > net.left || net.right > window.innerWidth
+      }))
+      expect(clipped, `overlapping account text at ${width}px`).toBe(false)
+    }
+    for (const route of ['indexa-capital', 'fidelity-espp']) {
+      await page.locator(`.inv-snapshot-provider[href="/investments/${route}"]`).click()
+      const holdings = page.locator('.responsive-holdings')
+      await expect(holdings.locator('tbody tr').first()).toBeVisible()
+      const columns = holdings.locator('thead th:visible')
+      await expect(columns).toHaveCount(3)
+      expect(await columns.last().evaluate(th => th.getBoundingClientRect().right)).toBeLessThanOrEqual(320)
+      await holdings.locator('.column-toggle').click()
+      expect(await columns.count()).toBeGreaterThan(3)
+      await page.locator('.topbar-logo-link').click()
+      await expect(page.locator('.home-grid')).toBeVisible()
+    }
+  })
+}
 
 for (const width of [1280, 390]) {
   test(`the prepayment dialog is accessible and dismisses safely at ${width}px`, async ({ page }) => {
@@ -167,6 +294,9 @@ for (const width of [1280, 390]) {
     await dialog.getByRole('button', { name: 'Simulate', exact: true }).click()
     await expect(dialog.getByText('Interest saved', { exact: true })).toBeVisible()
     await expectAccessible(page)
+    await dialog.getByLabel('Amount to prepay', { exact: true }).fill('10000')
+    await expect(dialog.getByText('Interest saved', { exact: true })).toBeHidden()
+    await expect(dialog.getByRole('button', { name: 'Recalculate' })).toBeEnabled()
 
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)

@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "icon": "chart",
+  "link": "/",
+  "es": {
+    "title": "Tu patrimonio y el último mes, de un vistazo",
+    "body": "Inicio separa el patrimonio del resultado mensual y muestra los últimos seis meses cerrados. En Finanzas puedes comparar categorías, explorar el calendario y abrir los movimientos sin perder los filtros. En móvil, las transacciones se agrupan por fecha."
+  },
+  "en": {
+    "title": "Your net worth and latest month at a glance",
+    "body": "Home separates net worth from monthly cash flow and shows the last six completed months. In Finances, compare categories, explore the calendar and open matching transactions without losing your filters. On mobile, transactions are grouped by date."
+  }
+}

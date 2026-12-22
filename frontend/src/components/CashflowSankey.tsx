@@ -1,9 +1,11 @@
-import { useMemo, useCallback } from 'react'
+import { useMemo, useCallback, useState } from 'react'
 import { Sankey, ResponsiveContainer, Tooltip } from 'recharts'
 import type { SankeyLinkProps, SankeyNodeProps, TooltipContentProps } from 'recharts'
 import type { Category, CashflowSummary } from '../api/types'
 import { useT, categoryLabel, formatCurrency } from '../i18n'
 import { IconAlert, IconLoading, IconChartBar, IconArrowUp, IconArrowDown } from './icons'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import Money from './Money'
 
 type NodeType = 'income' | 'center' | 'expense'
 
@@ -43,7 +45,7 @@ function SankeyLink(props: SankeyLinkProps) {
   )
 }
 
-function SankeyTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+function SankeyTooltip({ active, payload, currency }: Partial<TooltipContentProps<number, string>> & { currency?: string }) {
   const { lang } = useT()
   if (!active || !payload?.length) return null
   const p = payload[0]
@@ -59,13 +61,14 @@ function SankeyTooltip({ active, payload }: Partial<TooltipContentProps<number, 
       boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
     }}>
       <div style={{ fontWeight: 600, marginBottom: 2, color: 'var(--text)' }}>{name}</div>
-      <div className="private" style={{ color: 'var(--text-muted)' }}>{formatCurrency(amount, lang)}</div>
+      <div className="private" style={{ color: 'var(--text-muted)' }}>{formatCurrency(amount, lang, currency)}</div>
     </div>
   )
 }
 
 interface Props {
   data: CashflowSummary | null
+  currency?: string
   loading: boolean
   error: string | null
   categories: Category[]
@@ -73,8 +76,10 @@ interface Props {
   onCategoryClick: (id: number | undefined) => void
 }
 
-export default function CashflowSankey({ data, loading, error, categories, selectedCategoryId, onCategoryClick }: Props) {
+export default function CashflowSankey({ data, currency, loading, error, categories, selectedCategoryId, onCategoryClick }: Props) {
   const { t, lang, formatCurrency: fmtCur } = useT()
+  const compact = useMediaQuery('(max-width: 950px)')
+  const [expanded, setExpanded] = useState(false)
 
   const sankeyData = useMemo(() => {
     if (!data || (data.income.length === 0 && data.expense.length === 0)) return null
@@ -83,8 +88,9 @@ export default function CashflowSankey({ data, loading, error, categories, selec
       return categories.find(c => c.name === canonicalName)?.id
     }
 
+    const translations = Object.fromEntries(categories.filter(c => c.name_es).map(c => [c.name, c.name_es!]))
     const incomeNodes: SankeyNodeDatum[] = data.income.map(i => ({
-      name:        categoryLabel(i.category, lang),
+      name:        categoryLabel(i.category, lang, translations),
       type:        'income' as const,
       amount:      i.amount,
       category_id: resolveCategoryId(i.category),
@@ -96,7 +102,7 @@ export default function CashflowSankey({ data, loading, error, categories, selec
       amount: data.total_income,
     }
     const expenseNodes: SankeyNodeDatum[] = data.expense.map(e => ({
-      name:        categoryLabel(e.category, lang),
+      name:        categoryLabel(e.category, lang, translations),
       type:        'expense' as const,
       amount:      e.amount,
       category_id: resolveCategoryId(e.category),
@@ -115,7 +121,7 @@ export default function CashflowSankey({ data, loading, error, categories, selec
         value:  item.amount,
       })),
     ]
-    return { nodes, links }
+    return { nodes, links, incomeNodes, expenseNodes }
   }, [data, lang, t.cashflowNode, categories])
 
   // Custom node renderer with clickable labels and enlarged hit areas
@@ -225,13 +231,13 @@ export default function CashflowSankey({ data, loading, error, categories, selec
               className="private"
               style={{ pointerEvents: 'none' }}
             >
-              {fmtCur(payload.amount)}
+              {fmtCur(payload.amount, currency)}
             </text>
           </g>
         )}
       </g>
     )
-  }, [selectedCategoryId, onCategoryClick, fmtCur])
+  }, [selectedCategoryId, onCategoryClick, fmtCur, currency])
 
   return (
     <div className="card cashflow-card">
@@ -258,33 +264,60 @@ export default function CashflowSankey({ data, loading, error, categories, selec
         </div>
       )}
 
-      {!error && !loading && sankeyData && (
+      {!error && !loading && sankeyData && data && (
         <div>
           <div className="cashflow-totals">
             <span style={{ color: 'var(--income)' }}>
-              <IconArrowUp size={13} /> <span className="private">{fmtCur(data!.total_income)}</span> {t.legendIncome}
+              <IconArrowUp size={13} /> <Money value={data.total_income} currency={currency} /> {t.legendIncome}
             </span>
             <span style={{ color: 'var(--expense)' }}>
-              <IconArrowDown size={13} /> <span className="private">{fmtCur(data!.total_expense)}</span> {t.legendExpense}
+              <IconArrowDown size={13} /> <Money value={data.total_expense} currency={currency} /> {t.legendExpense}
             </span>
+            <span>{t.kpiNet} <Money value={data.total_income - data.total_expense} currency={currency} signed /></span>
           </div>
-          <div className="sankey-scroll-wrapper">
+          <details className="cashflow-list" open={compact}>
+            <summary>{t.tableColCategory} · {t.legendIncome} / {t.legendExpense}</summary>
+            <div>
+              {[sankeyData.incomeNodes, sankeyData.expenseNodes].map(nodes => nodes.length > 0 && (
+                <div key={nodes[0].type}>
+                  <h3>{nodes[0].type === 'income' ? t.legendIncome : t.legendExpense}</h3>
+                  {[...nodes].sort((a, b) => b.amount - a.amount).map(node => (
+                    <button key={node.category_id ?? node.name} type="button" disabled={node.category_id == null}
+                      aria-pressed={node.category_id != null && node.category_id === selectedCategoryId}
+                      onClick={() => onCategoryClick(selectedCategoryId === node.category_id ? undefined : node.category_id)}>
+                      <span>{node.name}</span>
+                      <Money value={node.amount} currency={currency} />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </details>
+          {compact && (
+            <button type="button" className="btn-secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? t.cashflowCollapse : t.cashflowExpand}
+            </button>
+          )}
+          {(!compact || expanded) && (
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard access to the scrollable diagram
+          <section className="sankey-scroll-wrapper" tabIndex={0} aria-label={t.chartCashflow}>
             <div className="sankey-inner">
-              <ResponsiveContainer width="100%" height={420}>
+              <ResponsiveContainer width="100%" height={Math.max(390, Math.max(data.income.length, data.expense.length) * 40 + 64)}>
                 <Sankey
                   data={sankeyData}
                   node={renderSankeyNode}
                   link={SankeyLink}
-                  nodePadding={22}
+                  nodePadding={34}
                   nodeWidth={14}
                   margin={{ left: 172, right: 172, top: 32, bottom: 32 }}
                   sort={false}
                 >
-                  <Tooltip content={<SankeyTooltip />} />
+                  <Tooltip content={<SankeyTooltip currency={currency} />} />
                 </Sankey>
               </ResponsiveContainer>
             </div>
-          </div>
+          </section>
+          )}
         </div>
       )}
     </div>

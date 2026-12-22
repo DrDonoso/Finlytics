@@ -21,7 +21,7 @@ interface Props {
 export default function MortgageScheduleTable({ years, linked, chargesFrom, loading, error }: Props) {
   const { t, lang, formatCurrency, formatPercent } = useT()
   const { hidden: hideAmounts } = usePrivacy()
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const [expanded, setExpanded] = useState(() => new Set([new Date().getFullYear()]))
 
   const coverageYear = chargesFrom ? Number(chargesFrom.slice(0, 4)) : null
 
@@ -55,7 +55,8 @@ export default function MortgageScheduleTable({ years, linked, chargesFrom, load
   )
 
   return (
-    <div className="cat-table-wrap mortgage-schedule">
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scroll the schedule by keyboard
+    <section className="cat-table-wrap mortgage-schedule" aria-label={t.mortgageScheduleTitle} tabIndex={0}>
       <table className="cat-table">
         <thead>
           <tr>
@@ -137,6 +138,6 @@ export default function MortgageScheduleTable({ years, linked, chargesFrom, load
           </tr>
         </tfoot>
       </table>
-    </div>
+    </section>
   )
 }

@@ -19,7 +19,7 @@ Requires the backend (FastAPI) to be running at `http://localhost:7777`.
 VITE_USE_MOCK=1 npm run dev
 ```
 
-With `VITE_USE_MOCK=1` the dashboard loads demo data (BBVA + Indexa Capital, May–June 2026) without calling the API.
+`VITE_USE_MOCK=1` only mocks part of the client. For the complete public demo without a backend, use `npm run dev:demo` and sign in with `demo` / `demo`. Use this synthetic dataset for README screenshots, never a real account.
 
 ## Production build
 
@@ -36,25 +36,28 @@ In production, FastAPI serves `frontend/dist/` as a static SPA (`/` → `index.h
 src/
 ├── api/
 │   ├── types.ts              # TypeScript interfaces for all API contracts
-│   ├── client.ts             # Typed fetch client; falls back to mock on error or VITE_USE_MOCK=1
+│   ├── client.ts             # Typed fetch client; never substitutes mock data on failure
+│   ├── queries.ts            # Shared read hooks and cache keys
 │   └── mock.ts               # Realistic demo data (BBVA + Indexa + Fidelity, May–June 2026)
 ├── components/
 │   ├── Layout.tsx            # Main app shell (nav, sidebar — Inicio/Finanzas/Inversiones/Ajustes)
 │   ├── SettingsLayout.tsx    # Shared layout for settings sub-pages
-│   ├── GlobalFilterBar.tsx   # Global filters: date range, account, category, tags, amount
-│   ├── KpiCards.tsx          # KPI summary cards (in, out, net, top category)
-│   ├── SpendingByCategory.tsx # Donut chart by category (Recharts)
-│   ├── SpendingOverTime.tsx  # Monthly bar chart: spending vs income (Recharts)
+│   ├── GlobalFilterBar.tsx   # Collapsible filters with removable selections
+│   ├── PeriodFields.tsx      # Date presets, range fields and period label
+│   ├── FinanceNav.tsx        # Mobile tabs and links carrying the selected scope
+│   ├── KpiCards.tsx          # Period totals, savings rate and prior-month comparison
+│   ├── SpendingRanking.tsx   # Ranked categories and merchants with explicit percentage bases
+│   ├── SpendingOverTime.tsx  # Daily or monthly spending vs income (Recharts)
 │   ├── SpendingByAccount.tsx # Bar chart by account (Recharts)
-│   ├── SpendingHeatmap.tsx   # Adaptive heatmap: 3 modes (GitHub-calendar / compact / monthly-grid)
+│   ├── SpendingHeatmap.tsx   # Calendar and longer-range heatmaps with arrow-key navigation
 │   ├── CategoryMovers.tsx    # Categories with highest rise/fall vs previous period
-│   ├── CashflowSankey.tsx    # Cashflow Sankey diagram (Recharts)
-│   ├── TransactionsTable.tsx # Paginated, sortable transaction table
-│   ├── ImportModal.tsx       # PDF import flow (upload → preview → confirm)
-│   ├── ImportLauncher.tsx    # Trigger button/handle for ImportModal
-│   ├── ImportSourcePicker.tsx # Data-driven import source list (bank PDF + connectors with import_route)
-│   ├── InvestmentSnapshotCard.tsx # Investments summary card shown on Inicio
-│   ├── TopMerchants.tsx      # Top merchants bar chart
+│   ├── CashflowSankey.tsx    # Accessible destination list and expandable diagram
+│   ├── TransactionsTable.tsx # Sortable ledger with a compact list below 1200px
+│   ├── TransactionDetailModal.tsx # Transaction details, editing and rule creation
+│   ├── ImportModal.tsx       # Account selection, grouped review and results
+│   ├── ImportLauncher.tsx    # File limits, processing notice and PDF selection
+│   ├── InvestmentSnapshotCard.tsx # Investments summary card shown on Home
+│   ├── ConfirmDialog.tsx     # Pending-aware confirmation with initial focus on Cancel
 │   ├── RuleFormModal.tsx     # Create/edit rule modal
 │   ├── CategorySelect.tsx    # Category picker dropdown
 │   ├── TagEditor.tsx         # Inline tag editor
@@ -78,12 +81,12 @@ src/
 ├── pages/
 │   ├── LoginPage.tsx         # Login screen
 │   ├── SetupPage.tsx         # Initial user setup
-│   ├── Dashboard.tsx         # Inicio (Home): month KPIs + investments snapshot + import picker
-│   ├── FinancesOverviewPage.tsx # Finanzas: filters + KPIs + spending charts + heatmap
+│   ├── Dashboard.tsx         # Net worth, monthly result, trend, accounts and investment/mortgage snapshots
+│   ├── FinancesOverviewPage.tsx # Filters, period summary, rankings, calendar and linked ledger
 │   ├── TransactionsPage.tsx  # Full transaction list with filters
 │   ├── AnalyticsPage.tsx     # Tendencias: spending over time, by account, Sankey
 │   ├── StatementsPage.tsx    # Extractos: statement import history
-│   ├── InvestmentsLandingPage.tsx # /investments: combined overview (KPIs + donuts + provider cards)
+│   ├── InvestmentsLandingPage.tsx # Portfolio totals, providers and asset-class allocation
 │   ├── RulesPage.tsx         # Rules management
 │   ├── CategoriesPage.tsx    # Categories management
 │   ├── AccountsPage.tsx      # Accounts management
@@ -101,4 +104,5 @@ src/
 
 | Variable | Values | Description |
 |----------|--------|-------------|
-| `VITE_USE_MOCK` | `1` / *(empty)* | Forces mock data without calling the backend |
+| `VITE_USE_MOCK` | `1` / *(empty)* | Enables partial client mocks |
+| `VITE_DEMO` | `1` / *(empty)* | Enables the static demo with local MSW handlers |

@@ -55,11 +55,9 @@
 }
 .preview-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .preview-table thead th {
-  padding: 9px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 560;
   color: var(--text-muted);
   border-bottom: 1px solid var(--border);
   background: var(--bg);
@@ -70,7 +68,34 @@
 .preview-table tbody tr:last-child { border-bottom: none; }
 .preview-table tbody td { padding: 5px 8px; vertical-align: middle; }
 .row-low-confidence { background: rgba(251, 191, 36, 0.12) !important; }
-.row-duplicate { opacity: 0.55; }
+.row-duplicate { background: var(--warning-bg); }
+.preview-compact { display: none; }
+.import-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.import-steps li + li::before { content: '›'; margin-right: var(--space-2); color: var(--text-muted); }
+.import-steps [aria-current] { color: var(--primary); font-weight: 650; }
+.import-steps + div { margin-top: var(--space-4); }
+.import-totals { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+.import-totals .income { color: var(--income); }
+.import-totals .expense { color: var(--expense); }
+.preview-table-wrap + .import-totals { margin-top: var(--space-3); }
+.batch-review-total {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 320px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.batch-review-total > span { color: var(--text-muted); }
+.batch-review-footer { max-height: 40dvh; overflow-y: auto; }
 .import-dup-badge-wrap { margin-top: 2px; }
 .import-dup-badge {
   display: inline-block;
@@ -125,11 +150,10 @@
 .cell-input:focus { border-color: var(--primary); background: var(--surface); }
 .cell-input[aria-invalid="true"] { border-color: var(--expense); }
 .cell-date     { min-width: 110px; }
-.cell-desc     { min-width: 300px; }
+.cell-desc     { min-width: 150px; }
 .cell-merchant { min-width: 140px; }
 .cell-amount   { min-width: 80px;  text-align: right; }
 .cell-category { min-width: 130px; }
-.cell-account  { min-width: 90px;  }
 .amount-cell   { display: flex; align-items: center; gap: 4px; }
 .cell-sign {
   height: 30px;
@@ -145,6 +169,54 @@
   transition: border-color 0.12s, background 0.12s;
 }
 .cell-sign:hover, .cell-sign:focus { border-color: var(--border); background: var(--surface); }
+
+@media (max-width: 1199px) {
+  .preview-table thead { display: none; }
+  .preview-table, .preview-table tbody, .preview-table tbody tr { display: block; width: 100%; }
+  .preview-table tbody td { display: block; padding: var(--space-2); }
+  .preview-table tbody tr[data-expanded="false"] > td:not(.preview-compact) { display: none; }
+  .preview-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-1);
+  }
+  .preview-table .cell-input, .preview-table .cell-sign, .preview-table .preview-typeahead, .preview-table .tag-typeahead {
+    min-width: 0;
+    min-height: 44px;
+    font-size: var(--text-base);
+    border-color: var(--border);
+    background: var(--surface);
+  }
+  .preview-table .cell-sign { flex: none; }
+  .preview-table .preview-typeahead-input { min-height: 42px; font-size: var(--text-base); }
+  .preview-disclosure {
+    width: 100%;
+    min-height: 44px;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .preview-disclosure > span:first-child { overflow-wrap: anywhere; }
+  .preview-disclosure small { display: block; color: var(--text-muted); font-size: var(--text-xs); }
+  .preview-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .preview-table .td-actions button { width: 44px; height: 44px; }
+}
+@media (min-width: 601px) and (max-width: 1199px) {
+  .preview-table tbody tr[data-expanded="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .preview-table td.preview-compact { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .batch-review-footer .batch-review-total { flex-basis: 100%; }
+  .batch-review-footer button.btn-primary { flex-basis: 52%; }
+}
 
 /* ─── Import preview — merchant combobox ───────────────────────────── */
 /* .import-merchant-input inherits .cell-input; extra right-padding for native datalist arrow */

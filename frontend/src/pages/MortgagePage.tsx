@@ -11,8 +11,11 @@ import { MortgageBalanceChart, MortgageCompositionChart } from '../components/Mo
 import MortgageFormModal from '../components/MortgageFormModal'
 import MortgagePrepaymentSimulator from '../components/MortgagePrepaymentSimulator'
 import MortgageScheduleTable from '../components/MortgageScheduleTable'
+import QueryFailure from '../components/QueryFailure'
+import InfoTip from '../components/InfoTip'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { Private } from '../components/Money'
-import { IconAlert, IconBuilding, IconInfo, IconLoading, IconTrash } from '../components/icons'
+import { IconBuilding, IconInfo, IconLoading, IconTrash } from '../components/icons'
 import { IS_DEMO } from '../demo/config'
 import { formatDate, useT } from '../i18n'
 import type { Dict } from '../i18n'
@@ -26,10 +29,6 @@ const RATE_LABEL: Record<string, keyof Dict> = {
 /** Deviation above this share of the instalment is worth flagging. */
 const DEVIATION_TOLERANCE_PCT = 1
 
-function InfoTip({ text }: { text: string }) {
-  return <IconInfo size={13} className="inv-info-tip" title={text} />
-}
-
 export default function MortgagePage() {
   const { t, lang, formatCurrency, formatPercent } = useT()
   const queryClient = useQueryClient()
@@ -38,6 +37,8 @@ export default function MortgagePage() {
   const [showForm, setShowForm] = useState(false)
   const [showSimulator, setShowSimulator] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ mortgageId: number; name: string; paymentId?: number; date?: string } | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const accounts = useAccounts()
   const categories = useCategories()
@@ -58,23 +59,22 @@ export default function MortgagePage() {
   }
 
   async function handleDelete() {
-    if (activeId == null || !window.confirm(t.mortgageDeleteConfirm)) return
+    if (!deleteTarget || deleting) return
+    setDeleting(true)
+    setActionError(null)
     try {
-      await deleteMortgage(activeId)
-      setSelectedId(null)
+      if (deleteTarget.paymentId == null) {
+        await deleteMortgage(deleteTarget.mortgageId)
+        setSelectedId(null)
+      } else {
+        await deleteMortgagePrepayment(deleteTarget.mortgageId, deleteTarget.paymentId)
+      }
+      setDeleteTarget(null)
       refresh()
     } catch (err) {
       setActionError(errorMessage(err, t))
-    }
-  }
-
-  async function handleDeletePrepayment(prepaymentId: number) {
-    if (activeId == null || !window.confirm(t.mortgagePrepaymentDeleteConfirm)) return
-    try {
-      await deleteMortgagePrepayment(activeId, prepaymentId)
-      refresh()
-    } catch (err) {
-      setActionError(errorMessage(err, t))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -113,8 +113,8 @@ export default function MortgagePage() {
   }
 
   const data = overview.data
-  const loading = list.isPending || overview.isPending
   const loadError = list.error ?? overview.error
+  const loading = !loadError && (list.isPending || overview.isPending)
 
   return (
     <main className="dashboard">
@@ -153,12 +153,7 @@ export default function MortgagePage() {
         </div>
       </div>
 
-      {(loadError || actionError) && (
-        <div className="state-box error">
-          <IconAlert size={26} className="icon" />
-          <span>{actionError ?? errorMessage(loadError, t)}</span>
-        </div>
-      )}
+      {loadError && <QueryFailure message={errorMessage(loadError, t)} retry={refresh} />}
       {loading && (
         <div className="state-box">
           <IconLoading size={26} />
@@ -169,7 +164,7 @@ export default function MortgagePage() {
       {data && (
         <>
           {/* ── KPI strip ─────────────────────────────────────────────── */}
-          <div className="inv-kpi-strip">
+          <div className="inv-kpi-strip mortgage-kpis">
             <div className="inv-kpi-card">
               <div className="inv-kpi-card__label">
                 {t.mortgageKpiOutstanding} <InfoTip text={t.mortgageKpiOutstandingInfo} />
@@ -248,7 +243,9 @@ export default function MortgagePage() {
           )}
 
           {/* ── Charts ────────────────────────────────────────────────── */}
-          <div className="inv-donuts-row">
+          {charts.error ? <QueryFailure message={t.mortgageChartsError} retry={charts.refetch} /> : charts.isPending ? (
+            <div className="state-box">{t.loading}</div>
+          ) : <div className="inv-donuts-row">
             <div className="card">
               <h2 className="card-title">
                 {t.mortgageChartBalance} <InfoTip text={t.mortgageChartBalanceInfo} />
@@ -261,12 +258,12 @@ export default function MortgagePage() {
               </h2>
               <MortgageCompositionChart years={charts.data?.composition ?? []} />
             </div>
-          </div>
+          </div>}
 
           {/* ── Prepayments ───────────────────────────────────────────── */}
           <div className="card">
             <h2 className="card-title">{t.mortgagePrepaymentsTitle}</h2>
-            {mortgage.data && mortgage.data.prepayments.length > 0 ? (
+            {mortgage.isPending ? t.loading : mortgage.error ? <QueryFailure message={errorMessage(mortgage.error, t)} retry={mortgage.refetch} /> : mortgage.data.prepayments.length > 0 ? (
               <>
                 {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so keyboard users must be able to focus it */}
                 <section className="cat-table-wrap" tabIndex={0} aria-label={t.mortgagePrepaymentsTitle}>
@@ -294,7 +291,7 @@ export default function MortgagePage() {
                               <button
                                 type="button"
                                 className="btn-row-delete"
-                                onClick={() => handleDeletePrepayment(p.id)}
+                                onClick={() => setDeleteTarget({ mortgageId: data.id, name: data.name, paymentId: p.id, date: p.payment_date })}
                                 aria-label={t.mortgagePrepaymentDelete}
                               >
                                 <IconTrash size={14} />
@@ -321,6 +318,7 @@ export default function MortgagePage() {
           <div className="card">
             <h2 className="card-title">{t.mortgageScheduleTitle}</h2>
             <MortgageScheduleTable
+              key={activeId}
               years={schedule.data?.years ?? []}
               linked={schedule.data?.linked ?? false}
               chargesFrom={schedule.data?.charges_from ?? null}
@@ -332,7 +330,11 @@ export default function MortgagePage() {
           {/* ── Reconciliation (only when linked) ─────────────────────── */}
           <div className="card">
             <h2 className="card-title">{t.mortgageReconTitle}</h2>
-            {!reconciliation.data?.linked ? (
+            {reconciliation.isPending ? (
+              <div role="status" className="state-box">{t.loading}</div>
+            ) : reconciliation.error ? (
+              <QueryFailure message={t.mortgageReconError} retry={reconciliation.refetch} />
+            ) : !reconciliation.data.linked ? (
               <div className="state-box"><span>{t.mortgageReconNotLinked}</span></div>
             ) : reconciliation.data.rows.length === 0 ? (
               <div className="state-box"><span>{t.noDataPeriod}</span></div>
@@ -341,7 +343,7 @@ export default function MortgagePage() {
                 <p className="form-hint">{t.mortgageReconIntro}</p>
                 {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so keyboard users must be able to focus it */}
                 <section className="cat-table-wrap" tabIndex={0} aria-label={t.mortgageReconTitle}>
-                  <table className="cat-table">
+                  <table className="cat-table reconciliation-table">
                     <thead>
                       <tr>
                         <th className="cat-th-name">{t.mortgageReconColPeriod}</th>
@@ -357,11 +359,12 @@ export default function MortgagePage() {
                         return (
                           <tr key={row.period} className="cat-row">
                             <td className="cat-td-name">{formatDate(row.period, lang)}</td>
-                            <td className="cat-td-num private">{formatCurrency(row.expected)}</td>
-                            <td className="cat-td-num">
-                              {row.actual == null ? t.mortgageReconMissing : <Private>{formatCurrency(row.actual)}</Private>}
+                            <td className="cat-td-num" data-label={t.mortgageReconColExpected}><Private>{formatCurrency(row.expected)}</Private></td>
+                            <td className="cat-td-num" data-label={t.mortgageReconColActual}>
+                              {row.actual != null ? <Private>{formatCurrency(row.actual)}</Private>
+                                : schedule.data?.charges_from && row.period < schedule.data.charges_from ? t.mortgageUnknown : t.mortgageReconMissing}
                             </td>
-                            <td className={`cat-td-num${off ? ' inv-kpi-card__value--neg' : ''}`}>
+                            <td data-label={t.mortgageReconColDeviation} className={`cat-td-num${off ? ' inv-kpi-card__value--neg' : ''}`}>
                               {row.deviation == null
                                 ? '—'
                                 : <Private>{`${row.deviation >= 0 ? '+' : ''}${formatCurrency(row.deviation)}`}</Private>}
@@ -378,7 +381,8 @@ export default function MortgagePage() {
 
           <div className="mortgage-danger-zone">
             {!IS_DEMO && (
-              <button type="button" className="btn-row-delete" onClick={handleDelete}>
+              <button type="button" className="btn-secondary" disabled={!mortgage.data}
+                onClick={() => setDeleteTarget({ mortgageId: data.id, name: data.name })}>
                 {t.mortgageDeleteBtn}
               </button>
             )}
@@ -386,6 +390,15 @@ export default function MortgagePage() {
         </>
       )}
 
+      {deleteTarget && (
+        <ConfirmDialog title={deleteTarget.name}
+          action={deleteTarget.paymentId == null ? t.mortgageDeleteBtn : t.mortgagePrepaymentDelete}
+          pending={deleting} destructive error={actionError} onConfirm={handleDelete}
+          onCancel={() => { setDeleteTarget(null); setActionError(null) }}>
+          {deleteTarget.date && <strong>{formatDate(deleteTarget.date, lang)}</strong>}
+          <p>{deleteTarget.paymentId == null ? t.mortgageDeleteConfirm : t.mortgagePrepaymentDeleteConfirm}</p>
+        </ConfirmDialog>
+      )}
       {showForm && (
         <MortgageFormModal
           mortgage={mortgage.data ?? null}
@@ -398,6 +411,7 @@ export default function MortgagePage() {
 
       {showSimulator && activeId != null && (
         <MortgagePrepaymentSimulator
+          key={activeId}
           mortgageId={activeId}
           onClose={() => setShowSimulator(false)}
           onApplied={() => { setShowSimulator(false); refresh() }}

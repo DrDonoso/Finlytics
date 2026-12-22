@@ -10,9 +10,9 @@
 /* ─── Notification Bell ──────────────────────────────────────────── */
 .notif-bell-btn {
   position: relative;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -147,14 +147,19 @@
 
 .notif-item__dot {
   all: unset;
-  display: block;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.notif-item__dot::before {
+  content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--primary);
-  margin-top: 5px;
-  flex-shrink: 0;
-  cursor: pointer;
 }
 .notif-item__dot:focus-visible {
   outline: 2px solid var(--primary);
@@ -195,6 +200,7 @@
 }
 
 .notif-item__action {
+  min-height: 40px;
   display: inline-block;
   font-size: 12px;
   font-weight: 600;
@@ -211,10 +217,10 @@
 
 .notif-item__dismiss {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 20px;
-  height: 20px;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -255,7 +261,7 @@
   /* On touch, dismiss is always visible and meets 40px tap-target */
   .notif-item__dismiss {
     opacity: 1;
-    width: 32px;
+    width: 40px;
     height: 40px;
     top: 0;
     right: 0;
@@ -278,10 +284,8 @@
 .tx-detail-field:last-of-type { border-bottom: none; }
 
 .tx-detail-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--text-sm);
+  font-weight: 550;
   color: var(--text-muted);
 }
 
@@ -290,7 +294,8 @@
   color: var(--text);
 }
 
-.tx-detail-field--editable .td-edit-input { width: 100%; }
+.tx-detail-field--editable .td-edit-input, .tx-detail-field--editable .cell-sign { min-height: 44px; font-size: var(--text-base); }
+.tx-detail-field--editable .td-edit-input { width: 100%; min-width: 0; }
 .tx-detail-field--editable .amount-cell { display: flex; gap: 6px; }
 
 .tx-detail-cat-row {
@@ -305,10 +310,4 @@
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 2px;
-}
-
-/* Mobile: tappable row affordance */
-@media (max-width: 600px) {
-  tr.tr-mobile-tappable { cursor: pointer; }
-  tr.tr-mobile-tappable:active { background: var(--border); }
 }

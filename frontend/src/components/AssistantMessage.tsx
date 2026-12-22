@@ -11,8 +11,10 @@
  */
 import type { ReactNode } from 'react'
 
-import { useT } from '../i18n'
-import type { AssistantMessage as AssistantMessageType } from '../api/types'
+import { Link, useInRouterContext } from 'react-router'
+import { assistantToolLabel, formatDate, useT } from '../i18n'
+import type { AssistantMessage as AssistantMessageType, AssistantToolCall } from '../api/types'
+import { ledgerSources } from '../utils/assistantSources'
 import { IconSparkles, IconUser } from './icons'
 
 /** Split a line on `**bold**` runs, leaving the rest as plain text. */
@@ -92,7 +94,26 @@ interface Props {
   message: AssistantMessageType
 }
 
-export default function AssistantMessageView({ message }: Props) {
+function Source({ call, onNavigate }: { call: AssistantToolCall; onNavigate?: () => void }) {
+  const { lang, t } = useT()
+  const hasRouter = useInRouterContext()
+  const links = ledgerSources(call)
+  return (
+    <div className="assistant-source">
+      <strong>{assistantToolLabel(call.name, t.assistantToolsUsed(1), t)}</strong>
+      {!call.ok && <span>{t.assistantSourceFailed}</span>}
+      {links === null && <span>{t.assistantSourceUnavailable}</span>}
+      {links?.map(({ from, to, url }) => (
+        <div key={url}>
+          <span>{from || to ? `${from ? formatDate(from, lang) : '…'} – ${to ? formatDate(to, lang) : '…'}` : t.filterPresetAll}</span>
+          {hasRouter && <Link to={url} onClick={onNavigate}>{t.assistantViewMatches}</Link>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export default function AssistantMessageView({ message, onNavigate }: Props & { onNavigate?: () => void }) {
   const { t } = useT()
   const isUser = message.role === 'user'
   const toolCount = message.tool_calls?.length ?? 0
@@ -107,7 +128,13 @@ export default function AssistantMessageView({ message }: Props) {
           ? <p className="assistant-md-p">{message.content}</p>
           : renderMarkdown(message.content)}
         {toolCount > 0 && (
-          <p className="assistant-msg-tools">{t.assistantToolsUsed(toolCount)}</p>
+          <details className="assistant-msg-tools">
+            <summary>{t.assistantToolsUsed(toolCount)}</summary>
+            {message.tool_calls?.map((call, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- the immutable audit trail can contain repeated calls
+              <Source key={index} call={call} onNavigate={onNavigate} />
+            ))}
+          </details>
         )}
       </div>
     </div>

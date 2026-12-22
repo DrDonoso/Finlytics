@@ -8,6 +8,7 @@ import CategoryBadge from './CategoryBadge'
 import CategorySelect from './CategorySelect'
 import TagEditor from './TagEditor'
 import { IconClose } from './icons'
+import Money from './Money'
 
 interface EditData {
   description: string
@@ -27,6 +28,8 @@ interface Props {
   dynamicEs: Record<string, string>
   onClose: () => void
   onSaved: (updated: Transaction) => void
+  startInDetail?: boolean
+  onCreateRule?: () => void
 }
 
 export default function TransactionDetailModal({
@@ -38,9 +41,12 @@ export default function TransactionDetailModal({
   dynamicEs,
   onClose,
   onSaved,
+  startInDetail = false,
+  onCreateRule,
 }: Props) {
   const { t, lang } = useT()
   const fieldId = useId()
+  const [editing, setEditing] = useState(!startInDetail)
 
   const [editData, setEditData] = useState<EditData>({
     description: tx.description,
@@ -81,6 +87,30 @@ export default function TransactionDetailModal({
 
   const amountColor = editData.sign === '-' ? 'var(--expense)' : 'var(--income)'
   const catColor = categoryColorMap[editData.category]
+
+  if (!editing) {
+    return (
+      <Modal onDismiss={onClose} labelledBy={`${fieldId}-title`} className="modal-tx-detail">
+        <div className="modal-header">
+          <h2 id={`${fieldId}-title`} className="modal-title">{t.txDetailModalTitle}</h2>
+          <button type="button" className="modal-close" onClick={onClose} aria-label={t.modalClose}><IconClose size={16} /></button>
+        </div>
+        <div className="modal-body ledger-detail">
+          <Money value={tx.amount} currency={tx.currency} signed className={`td-amount ${tx.amount < 0 ? 'neg' : 'pos'}`} />
+          <strong>{tx.merchant}</strong>
+          <p>{tx.description}</p>
+          {tx.detail && <p>{tx.detail}</p>}
+          <p>{formatDate(tx.transaction_date, lang)} · {tx.account}</p>
+          <CategoryBadge label={categoryLabel(tx.category, lang, dynamicEs)} color={catColor} />
+          {tx.tags.length > 0 && <p>{tx.tags.join(' · ')}</p>}
+        </div>
+        <div className="modal-footer">
+          {onCreateRule && <button type="button" className="btn-secondary" onClick={onCreateRule}>{t.createRuleBtn}</button>}
+          <button type="button" className="btn-primary" onClick={() => setEditing(true)}>{t.tableEditRow}</button>
+        </div>
+      </Modal>
+    )
+  }
 
   return (
     <Modal onDismiss={onClose} disabled={saving} labelledBy={`${fieldId}-title`} className="modal-tx-detail">

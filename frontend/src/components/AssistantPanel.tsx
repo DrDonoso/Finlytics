@@ -15,10 +15,11 @@ import {
 } from '../api/queries'
 import type { AssistantMessage } from '../api/types'
 import { useAssistant } from '../contexts/AssistantContext'
+import { usePrivacy } from '../contexts/PrivacyContext'
 import { assistantSuggestion, assistantToolLabel, useT } from '../i18n'
 import AssistantMessageView from './AssistantMessage'
 import {
-  IconChat, IconClose, IconPlus, IconSend, IconSparkles, IconSpinner, IconTrash,
+  IconChat, IconClose, IconEyeOff, IconPlus, IconSend, IconSparkles, IconSpinner, IconTrash,
 } from './icons'
 
 /** Id for the in-flight answer bubble. Zero can never be a real row id, and the
@@ -35,14 +36,19 @@ export default function AssistantPanel() {
 
   const [draft, setDraft] = useState('')
   const [showThreads, setShowThreads] = useState(false)
+  const { hidden } = usePrivacy()
+  const [revealed, setRevealed] = useState(false)
+  if (revealed && (!open || !hidden)) setRevealed(false)
+  const locked = hidden && !revealed
+  const revealRef = useRef<HTMLButtonElement>(null)
 
   const panelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
-  const conversationsQuery = useAssistantConversations({ enabled: open })
-  const suggestionsQuery = useAssistantSuggestions({ enabled: open })
-  const conversationQuery = useAssistantConversation(conversationId, { enabled: open })
+  const conversationsQuery = useAssistantConversations({ enabled: open && !locked })
+  const suggestionsQuery = useAssistantSuggestions({ enabled: open && !locked })
+  const conversationQuery = useAssistantConversation(conversationId, { enabled: open && !locked })
 
   const messages: AssistantMessage[] = useMemo(() => {
     const stored = conversationQuery.data?.messages ?? []
@@ -79,7 +85,7 @@ export default function AssistantPanel() {
       if (e.key !== 'Tab' || panelRef.current === null) return
 
       const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), textarea, input, a[href], [tabindex]:not([tabindex="-1"])',
+        'button:not([disabled]), textarea, input, summary, a[href], [tabindex]:not([tabindex="-1"])',
       )
       if (focusable.length === 0) return
       const first = focusable[0]
@@ -95,12 +101,12 @@ export default function AssistantPanel() {
     }
 
     document.addEventListener('keydown', onKeyDown)
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 50)
+    const timer = window.setTimeout(() => (locked ? revealRef : inputRef).current?.focus(), 50)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       window.clearTimeout(timer)
     }
-  }, [open, closePanel])
+  }, [open, closePanel, locked])
 
   useEffect(() => {
     // Guarded rather than called directly: autoscroll is a nicety, and an
@@ -156,6 +162,12 @@ export default function AssistantPanel() {
             {t.assistantTitle}
           </span>
           <div className="assistant-header-actions">
+            {hidden && !locked && (
+              <button type="button" className="assistant-icon-btn" onClick={() => setRevealed(false)} aria-label={t.assistantHide}>
+                <IconEyeOff size={17} />
+              </button>
+            )}
+            {!locked && <>
             <button
               type="button"
               className="assistant-icon-btn"
@@ -175,6 +187,7 @@ export default function AssistantPanel() {
             >
               <IconPlus size={15} />
             </button>
+            </>}
             <button
               type="button"
               className="assistant-icon-btn"
@@ -187,6 +200,16 @@ export default function AssistantPanel() {
           </div>
         </div>
 
+        {locked ? (
+          <div className="assistant-locked">
+            <IconEyeOff size={28} />
+            <p>{t.assistantPrivate}</p>
+            <button type="button" className="btn-primary" ref={revealRef} onClick={() => setRevealed(true)}>
+              {t.assistantReveal}
+            </button>
+            {sending && <button type="button" className="btn-secondary" onClick={stop}>{t.assistantStop}</button>}
+          </div>
+        ) : <>
         {showThreads && (
           <div className="assistant-threads">
             {conversations.length === 0 ? (
@@ -239,7 +262,7 @@ export default function AssistantPanel() {
           )}
 
           {messages.map(message => (
-            <AssistantMessageView key={message.id} message={message} />
+            <AssistantMessageView key={message.id} message={message} onNavigate={closePanel} />
           ))}
 
           {activeTools.length > 0 && streamingAnswer === '' && (
@@ -325,6 +348,7 @@ export default function AssistantPanel() {
         </form>
 
         <p className="assistant-disclaimer">{t.assistantDisclaimer}</p>
+        </>}
       </div>
     </>,
     document.body,

@@ -52,7 +52,7 @@ function PushSection() {
     <div className="card settings-card">
       <h2 className="settings-section-title">{t.pushTitle}</h2>
       <div className="appearance-section">
-        <p className="appearance-hint">{t.pushHint}</p>
+        <p className="appearance-hint">{t.pushHint} {t.immediateSettings}</p>
         {status === 'on' || status === 'off' ? (
           <div className="security-actions">
             <label htmlFor="push-enabled" className="import-summary-toggle">
@@ -98,7 +98,7 @@ function AlertTypesSection() {
     <div className="card settings-card">
       <h2 className="settings-section-title">{t.notifTypesTitle}</h2>
       <div className="appearance-section">
-        <p className="appearance-hint">{t.notifTypesHint}</p>
+        <p className="appearance-hint">{t.notifTypesHint} {t.immediateSettings}</p>
         {preferences.isPending ? (
           <p className="appearance-hint">{t.loading}</p>
         ) : preferences.error ? (

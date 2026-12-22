@@ -1,5 +1,6 @@
 /* ─── Layout — App Shell (sidebar + topbar) ─────────────────────── */
 .app-shell { min-height: 100dvh; }
+html { scroll-padding-block: var(--topbar-height) var(--chrome-bottom); }
 
 /* ── Top bar (always sticky, 52px tall) ── */
 .app-topbar {
@@ -15,16 +16,11 @@
   padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   box-shadow: var(--shadow);
 }
-/* The wordmark uses the brand gradient so it follows the theme and accent
-   palette rather than being a flat colour. */
 .topbar-logo {
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.5px;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-size: var(--text-xl);
+  font-weight: 690;
+  letter-spacing: -0.05em;
+  color: var(--brand-navy);
 }
 .topbar-logo-link {
   display: flex;
@@ -127,7 +123,7 @@
   font-family: inherit;
 }
 .sidebar-section-btn:hover { background: var(--bg); color: var(--text); }
-.sidebar-section-btn.active { color: var(--primary); font-weight: 600; }
+.sidebar-section-btn.active { color: var(--primary); background: rgba(var(--primary-rgb), .09); font-weight: 600; }
 .sidebar-section-header {
   display: flex;
   align-items: center;
@@ -140,7 +136,8 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 10px 10px 10px 0;
+  width: 40px;
+  height: 44px;
   color: var(--text-muted);
   border-radius: 6px;
   line-height: 1;
@@ -164,14 +161,16 @@
 .sidebar-subnav {
   display: flex;
   flex-direction: column;
-  padding-left: 24px;
+  padding-left: var(--space-3);
   gap: 1px;
 }
 .sidebar-subnav .sidebar-nav-link {
-  font-size: 13px;
+  font-size: var(--text-base);
   padding: 8px 12px;
-  min-height: 40px;
+  min-height: 44px;
 }
+.sidebar-settings { margin-top: auto; }
+.sidebar-nav > .sidebar-group-label { margin-block: var(--space-2) var(--space-1); }
 .sidebar-group-label {
   font-size: var(--text-2xs); font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase;
@@ -180,6 +179,7 @@
 }
 .sidebar-subnav > .sidebar-group-label:first-child { padding-top: 4px; }
 .sidebar-group-toggle {
+  min-height: 40px;
   display: flex; align-items: center; justify-content: space-between;
   width: 100%; background: none; border: none; cursor: pointer;
   font-family: inherit; text-align: left;
@@ -250,6 +250,7 @@
 
 /* ── Main content area ── */
 .app-content {
+  min-width: 0;
   margin-left: var(--sidebar-width);
   min-height: calc(100dvh - var(--topbar-height));
   transition: margin-left 0.25s ease;
@@ -269,12 +270,16 @@
 
 /* ── Mobile: sidebar hidden by default, opens as overlay ── */
 @media (max-width: 767px) {
+  :root { --topbar-height: 54px; }
+  .app-topbar { padding-inline: max(var(--space-3), env(safe-area-inset-left)) max(var(--space-3), env(safe-area-inset-right)); gap: var(--space-1); }
+  .topbar-logo-link { gap: var(--space-2); }
+  .topbar-logo { font-size: var(--text-lg); }
   .sidebar { transform: translateX(calc(-1 * var(--sidebar-width))); }
   .sidebar.mobile-open {
     transform: translateX(0);
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
   }
-  .app-content { margin-left: 0 !important; }
+  .app-content { margin-left: 0; transition: none; }
 
   /* The bottom nav's "More" opens the drawer, so the hamburger would be a
      second control for the same thing. */
@@ -327,12 +332,45 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bottom-nav-item.active { color: var(--primary); font-weight: 600; }
+.bottom-nav-item.active { color: var(--primary); font-weight: 650; }
+.bottom-nav-item.active svg {
+  box-sizing: content-box;
+  padding: 2px var(--space-3);
+  border-radius: var(--space-3);
+  background: rgba(var(--primary-rgb), .11);
+}
 .bottom-nav-item:focus-visible { outline-offset: -4px; border-radius: 10px; }
 
 .dashboard {
-  padding: 24px 40px;
+  padding: var(--space-6) var(--space-page);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-5);
+}
+.dashboard > *, .tx-page > * { min-width: 0; }
+.dashboard, .tx-page { max-width: 1640px; margin-inline: auto; }
+.app-content main h1:not(.sr-only) { font-size: var(--text-title); font-weight: 660; line-height: 1.16; letter-spacing: -.04em; }
+.page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.page-heading p, .period-caption { color: var(--text-muted); font-size: var(--text-base); margin-top: var(--space-1); }
+.finance-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.finance-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  border-bottom: 3px solid transparent;
+}
+.finance-tabs a.active { color: var(--primary); border-color: currentColor; font-weight: 650; }
+@media (max-width: 360px) {
+  .finance-tabs a { font-size: var(--text-xs); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .app-content { transition: none; }
 }

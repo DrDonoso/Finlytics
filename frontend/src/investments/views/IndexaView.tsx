@@ -1,5 +1,4 @@
 import { useState, useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import { NavLink } from 'react-router'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -9,10 +8,12 @@ import { useInvestmentPortfolio, useConnections } from '../../api/queries'
 import { errorMessage } from '../../api/errors'
 import { useT, langLocale } from '../../i18n'
 import { assetClassLabel } from '../assetClass'
+import { PLUGIN_VIEW_REGISTRY } from '../registry'
 import { IconLoading, IconAlert, IconChartPie, IconChartLine, IconReceipt, IconBanknote, IconLink, IconChevronRight } from '../../components/icons'
 import SortableTh from '../../components/SortableTh'
 import Money, { Percent, Private } from '../../components/Money'
 import CardHeader from '../../components/CardHeader'
+import InfoTip from '../../components/InfoTip'
 import { useToday } from '../../hooks/useToday'
 
 const ASSET_CLASS_COLORS: Record<string, string> = {
@@ -101,8 +102,7 @@ export default function IndexaView() {
   type HoldingsSortCol = 'name' | 'isin' | 'class' | 'units' | 'value' | 'weight' | 'cost' | 'pnl' | 'pnlpct'
   const [sortCol, setSortCol] = useState<HoldingsSortCol>('value')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
-  const [openTip, setOpenTip] = useState<{ text: string; x: number; y: number } | null>(null)
-
+  const [allColumns, setAllColumns] = useState(false)
 
   const evolutionYears = useMemo((): string[] => {
     if (!portfolio?.value_series?.length) return []
@@ -230,11 +230,6 @@ export default function IndexaView() {
   }
 
   function holdingsHeader(col: HoldingsSortCol, label: string, info?: string) {
-    const showTip = (el: HTMLElement) => {
-      if (!info) return
-      const r = el.getBoundingClientRect()
-      setOpenTip({ text: info, x: r.left + r.width / 2, y: r.top })
-    }
     return (
       <SortableTh
         label={label}
@@ -243,22 +238,7 @@ export default function IndexaView() {
         onSort={() => handleSortClick(col)}
         className={col === 'name' || col === 'isin' || col === 'class' ? undefined : 'inv-th-num'}
       >
-        {info && (
-          <>
-            {' '}
-            <button
-              className="inv-info-tip"
-              type="button"
-              aria-label={info}
-              onMouseEnter={e => showTip(e.currentTarget)}
-              onFocus={e => showTip(e.currentTarget)}
-              onMouseLeave={() => setOpenTip(null)}
-              onBlur={() => setOpenTip(null)}
-            >
-              ?
-            </button>
-          </>
-        )}
+        {info && <InfoTip text={info} />}
       </SortableTh>
     )
   }
@@ -278,7 +258,7 @@ export default function IndexaView() {
     return (
       <main className="dashboard">
         <div className="investments-header">
-          <h1 className="investments-page-title">{t.investmentsTitle}</h1>
+          <h1 className="investments-page-title">{PLUGIN_VIEW_REGISTRY['indexa-capital'].name}</h1>
         </div>
         <div className="card">
           <div className="state-box">
@@ -294,7 +274,7 @@ export default function IndexaView() {
     return (
       <main className="dashboard">
         <div className="investments-header">
-          <h1 className="investments-page-title">{t.investmentsTitle}</h1>
+          <h1 className="investments-page-title">{PLUGIN_VIEW_REGISTRY['indexa-capital'].name}</h1>
         </div>
         <div className="card">
           <div className="state-box error">
@@ -352,6 +332,26 @@ export default function IndexaView() {
             </div>
           }
         />
+        <div className="return-years">
+          {sortedRows.map(row => {
+            const total = matrixMode === 'pct' ? row.total_pct : row.total_eur
+            return (
+              <details key={row.year}>
+                <summary>
+                  {row.year}
+                  <strong className={cellCls(total, matrixMode === 'eur' ? 'private' : '')}>{fmtCell(total, matrixMode) || '—'}</strong>
+                  <span>{t.invMatrixBenchmark} {fmtCell(row.benchmark_pct, 'pct') || '—'}</span>
+                </summary>
+                <dl aria-label={t.recentMonths}>
+                  {MONTHS.map((name, i) => {
+                    const value = (matrixMode === 'pct' ? row.months_pct : row.months_eur)[String(i + 1)] ?? null
+                    return <div key={name}><dt>{name}</dt><dd className={cellCls(value, matrixMode === 'eur' ? 'private' : '')}>{fmtCell(value, matrixMode) || '—'}</dd></div>
+                  })}
+                </dl>
+              </details>
+            )
+          })}
+        </div>
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so keyboard users must be able to focus it */}
         <section className="returns-matrix-wrap" tabIndex={0} aria-label={t.invMatrixTitle}>
           <table className="returns-matrix">
@@ -421,7 +421,7 @@ export default function IndexaView() {
 
       {/* 1. Page header */}
       <div className="investments-header">
-        <h1 className="investments-page-title">{t.investmentsTitle}</h1>
+        <h1 className="investments-page-title">{PLUGIN_VIEW_REGISTRY['indexa-capital'].name}</h1>
       </div>
 
       {unreadable ? (
@@ -533,10 +533,8 @@ export default function IndexaView() {
               <div className="inv-metrics-strip">
                 <div className="inv-metric">
                   <div className="inv-metric-header">
-                    <span className="inv-metric-label">{t.invMetricTwr}</span>
-                    <button className="inv-info-tip" type="button" aria-label={t.invMetricTwrInfo}>
-                      ?<span className="inv-info-bubble">{t.invMetricTwrInfo}</span>
-                    </button>
+                    <span className="inv-metric-label">{t.investmentPerformance} ({t.invMetricTwr})</span>
+                    <InfoTip text={t.invMetricTwrInfo} />
                   </div>
                   <span className="inv-metric-sublabel">{t.invMetricSubAnnual}</span>
                   <span className={`inv-metric-value ${
@@ -551,10 +549,8 @@ export default function IndexaView() {
                 </div>
                 <div className="inv-metric">
                   <div className="inv-metric-header">
-                    <span className="inv-metric-label">{t.invMetricMwr}</span>
-                    <button className="inv-info-tip" type="button" aria-label={t.invMetricMwrInfo}>
-                      ?<span className="inv-info-bubble">{t.invMetricMwrInfo}</span>
-                    </button>
+                    <span className="inv-metric-label">{t.personalPerformance} ({t.invMetricMwr})</span>
+                    <InfoTip text={t.invMetricMwrInfo} />
                   </div>
                   <span className="inv-metric-sublabel">{t.invMetricSubXirr}</span>
                   <span className={`inv-metric-value ${
@@ -570,9 +566,7 @@ export default function IndexaView() {
                 <div className="inv-metric">
                   <div className="inv-metric-header">
                     <span className="inv-metric-label">{t.invMetricVolatility}</span>
-                    <button className="inv-info-tip" type="button" aria-label={t.invMetricVolInfo}>
-                      ?<span className="inv-info-bubble">{t.invMetricVolInfo}</span>
-                    </button>
+                    <InfoTip text={t.invMetricVolInfo} />
                   </div>
                   <span className="inv-metric-sublabel">{t.invMetricSubAnnual}</span>
                   <span className="inv-metric-value inv-metric-value--neutral">
@@ -857,10 +851,14 @@ export default function IndexaView() {
           </div>
 
           {/* 6. Holdings table */}
-          <div className="card inv-holdings-card">
+          <div className="card inv-holdings-card responsive-holdings">
             <CardHeader
               title={t.investmentsHoldingsTitle}
-              action={<span className="kpi-sub">{portfolio!.holdings.length} {t.invHoldingsCount}</span>}
+              action={<>
+                <span className="kpi-sub">{portfolio!.holdings.length} {t.invHoldingsCount}</span>
+                <button type="button" className="card-link column-toggle" aria-expanded={allColumns}
+                  onClick={() => setAllColumns(!allColumns)}>{allColumns ? t.showLess : t.tableMore}</button>
+              </>}
             />
             {portfolio!.holdings.length === 0 ? (
               <div className="state-box">
@@ -868,19 +866,20 @@ export default function IndexaView() {
                 <span>{t.invHoldingsEmpty}</span>
               </div>
             ) : (
-              <div className="inv-holdings-table-wrap">
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- allow keyboard access to the remaining instrument columns
+              <section className={`inv-holdings-table-wrap${allColumns ? ' all-columns' : ''}`} tabIndex={0} aria-label={t.investmentsHoldingsTitle}>
                 <table className="inv-holdings-table">
                   <thead>
                     <tr>
                       {holdingsHeader('name', t.invColName)}
+                      {holdingsHeader('value', t.invColValue)}
+                      {holdingsHeader('pnl', t.invColPnL, t.invColPnLInfo)}
+                      {holdingsHeader('pnlpct', t.invColPnLPct, t.invColPnLPctInfo)}
                       {holdingsHeader('isin', t.invColISIN)}
                       {holdingsHeader('class', t.invColClass)}
                       {holdingsHeader('units', t.invColUnits)}
-                      {holdingsHeader('value', t.invColValue)}
                       {holdingsHeader('weight', t.invColWeight)}
                       {holdingsHeader('cost', t.invColCost)}
-                      {holdingsHeader('pnl', t.invColPnL, t.invColPnLInfo)}
-                      {holdingsHeader('pnlpct', t.invColPnLPct, t.invColPnLPctInfo)}
                     </tr>
                   </thead>
                   <tbody>
@@ -895,6 +894,13 @@ export default function IndexaView() {
                       return (
                         <tr key={h.ticker || h.name}>
                           <td className="inv-td-name" title={h.name}>{h.name}</td>
+                          <td className="inv-td-num"><Money value={h.current_value} /></td>
+                          <td className={pnlClass}>
+                            <Money value={h.gain_loss} signed />
+                          </td>
+                          <td className={pnlClass}>
+                            <Percent value={h.gain_loss_pct} unit="fraction" signed decimals={2} />
+                          </td>
                           <td className="inv-td-isin">{h.ticker ?? '—'}</td>
                           <td>
                             <span className={`inv-asset-class-badge inv-asset-class-badge--${h.asset_class.replace(/_/g, '-')}`}>
@@ -904,21 +910,14 @@ export default function IndexaView() {
                           <td className="inv-td-num">
                             {h.units == null ? '—' : <Private>{unitsFmt.format(h.units)}</Private>}
                           </td>
-                          <td className="inv-td-num"><Money value={h.current_value} /></td>
                           <td className="inv-td-weight">{weight}</td>
                           <td className="inv-td-num"><Money value={h.cost_basis} /></td>
-                          <td className={pnlClass}>
-                            <Money value={h.gain_loss} signed />
-                          </td>
-                          <td className={pnlClass}>
-                            <Percent value={h.gain_loss_pct} unit="fraction" signed decimals={2} />
-                          </td>
                         </tr>
                       )
                     })}
                   </tbody>
                 </table>
-              </div>
+              </section>
             )}
           </div>
           {/* 7. Contributions & withdrawals table */}
@@ -934,7 +933,7 @@ export default function IndexaView() {
                   </div>
                 ) : (
                   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so keyboard users must be able to focus it
-                  <section className="inv-holdings-table-wrap" tabIndex={0} aria-label={t.invContribTableTitle}>
+                  <section className="inv-holdings-table-wrap contributions" tabIndex={0} aria-label={t.invContribTableTitle}>
                     <table className="inv-holdings-table">
                       <thead>
                         <tr>
@@ -970,36 +969,6 @@ export default function IndexaView() {
             )
           })()}
         </>
-      )}
-
-      {openTip && createPortal(
-        <div
-          role="tooltip"
-          style={{
-            position: 'fixed',
-            left: openTip.x,
-            top: openTip.y - 10,
-            transform: 'translate(-50%, -100%)',
-            zIndex: 4000,
-            pointerEvents: 'none',
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
-            padding: '10px 12px',
-            maxWidth: '240px',
-            width: 'max-content',
-            fontSize: '12px',
-            lineHeight: 1.5,
-            color: 'var(--text-muted)',
-            textAlign: 'left',
-            fontWeight: 400,
-            whiteSpace: 'normal',
-          }}
-        >
-          {openTip.text}
-        </div>,
-        document.body,
       )}
 
     </main>

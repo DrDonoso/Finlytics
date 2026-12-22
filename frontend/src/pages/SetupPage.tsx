@@ -3,6 +3,8 @@ import { setupUser } from '../api/client'
 import { useAuth } from '../contexts/AuthContext'
 import { useT } from '../i18n'
 import { MIN_PASSWORD_LENGTH, passwordTooLong } from '../utils/password'
+import { Wordmark } from '../components/Brand'
+import LanguageSelect from '../components/LanguageSelect'
 
 export default function SetupPage() {
   const { onSetupSuccess } = useAuth()
@@ -41,7 +43,7 @@ export default function SetupPage() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <div className="auth-logo">Finlytics</div>
+        <Wordmark size="lg" className="auth-logo" />
         <h1 className="auth-title">{t.authSetupTitle}</h1>
         <p className="auth-subtitle">{t.authSetupSubtitle}</p>
         <form onSubmit={handleSubmit} className="auth-form">
@@ -80,11 +82,12 @@ export default function SetupPage() {
               required
             />
           </div>
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error" role="alert">{error}</div>}
           <button type="submit" className="auth-btn" disabled={pending}>
             {pending ? t.loading : t.authSetupBtn}
           </button>
         </form>
+        <div className="auth-lang"><LanguageSelect /></div>
       </div>
     </div>
   )

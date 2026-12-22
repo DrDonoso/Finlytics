@@ -212,8 +212,7 @@ export async function previewImport(file: File, accountName?: string): Promise<P
   return apiFetch<PreviewResponse>('/api/imports/preview', { method: 'POST', body: form })
 }
 
-/** POST /api/imports/check-duplicates — detects which preview rows already exist in the DB.
- *  Callers must degrade gracefully on error (no marks, don't block preview). */
+/** Check existing and repeated rows for one destination account before confirmation. */
 export async function checkDuplicates(
   accountName: string,
   transactions: Array<{ transaction_date: string; amount: number; description: string; detail: string | null }>,
@@ -387,13 +386,9 @@ export async function getStatementReminder(): Promise<StatementReminder> {
 }
 
 /** GET /api/statements/originals?year={y}&month={m}&account_id={id?}
- *  Returns only statements with a stored original PDF. Degrades to [] on any error. */
+ *  Returns only statements with a stored original PDF. */
 export async function getStatementOriginals(year: number, month: number, accountId?: number): Promise<StatementOriginal[]> {
-  try {
-    return await apiFetch<StatementOriginal[]>(buildUrl('/api/statements/originals', { year, month, ...(accountId !== undefined ? { account_id: accountId } : {}) }))
-  } catch {
-    return []
-  }
+  return apiFetch<StatementOriginal[]>(buildUrl('/api/statements/originals', { year, month, ...(accountId !== undefined ? { account_id: accountId } : {}) }))
 }
 
 /** GET /api/statements/original/{importRunId} → PDF as attachment.
@@ -598,14 +593,8 @@ export async function getCombinedOverview(): Promise<CombinedOverview> {
   return apiFetch<CombinedOverview>(buildUrl('/api/investments/combined-overview'))
 }
 
-/** GET /api/summary/months → { months: ["YYYY-MM", …], latest: "YYYY-MM" | null }.
- *  Degrades to { months: [], latest: null } on any error; caller falls back to the previous calendar month. */
 export async function getOverviewMonths(): Promise<SummaryMonths> {
-  try {
-    return await apiFetch<SummaryMonths>(buildUrl('/api/summary/months'))
-  } catch {
-    return { months: [], latest: null }
-  }
+  return apiFetch<SummaryMonths>(buildUrl('/api/summary/months'))
 }
 
 /** GET /api/version → { version, commit, built_at }.

@@ -2,9 +2,8 @@ import type { Account, Category, Tag, GlobalFilters } from '../api/types'
 import { useT, categoryLabel, DEFAULT_TAG_COLOR, tagTextColor, formatDate } from '../i18n'
 import { useId, useMemo, useState } from 'react'
 import TagFilterSelect from './TagFilterSelect'
-import DatePicker from './DatePicker'
-import { useToday } from '../hooks/useToday'
-import { RANGE_PRESETS, matchPreset, presetRange, type DateRange, type RangePreset } from '../utils'
+import PeriodFields, { PeriodLabel } from './PeriodFields'
+import type { DateRange } from '../utils'
 import { IconClose, IconTag, IconArrowUp, IconArrowDown, IconFilter, IconChevronDown } from './icons'
 
 interface Props {
@@ -18,22 +17,13 @@ interface Props {
   onClear?: () => void
 }
 
-const CUSTOM_PERIOD = 'custom'
-
-// Outlives the remount when moving between the pages that share this bar.
-let lastPickedPreset: RangePreset | undefined
-
 export default function GlobalFilterBar({ filters, defaults, accounts, categories, tags, onChange, onClear }: Props) {
   const { t, lang } = useT()
   const [open, setOpen] = useState(false)
-  const [pickedPreset, setPickedPreset] = useState(lastPickedPreset)
-  const today = useToday()
+  const [tagsOpen, setTagsOpen] = useState(false)
   const uid = useId()
   const ids = {
     body:    `${uid}-body`,
-    period:  `${uid}-period`,
-    from:    `${uid}-from`,
-    to:      `${uid}-to`,
     account: `${uid}-account`,
     tags:    `${uid}-tags`,
   }
@@ -47,22 +37,10 @@ export default function GlobalFilterBar({ filters, defaults, accounts, categorie
     onChange({ ...filters, ...patch })
   }
 
-  const presetLabels: Record<RangePreset, string> = {
-    thisMonth: t.filterPresetThisMonth,
-    lastMonth: t.filterPresetLastMonth,
-    '3m':      t.filterPreset3m,
-    ytd:       t.filterPresetYtd,
-    '12m':     t.filterPreset12m,
-    all:       t.filterPresetAll,
-  }
-  const activePreset = matchPreset(filters, today, pickedPreset)
-  const periodSummary = activePreset
-    ? presetLabels[activePreset]
-    : `${filters.from ? formatDate(filters.from, lang) : '…'} – ${filters.to ? formatDate(filters.to, lang) : '…'}`
+  const accountName = accounts.find(a => a.id === filters.account_id)?.name
 
-  const activeCategoryName = filters.category_id !== undefined
-    ? categories.find(c => c.id === filters.category_id)?.name
-    : undefined
+  const categoryName = categories.find(c => c.id === filters.category_id)?.name
+  const category = categoryName ? categoryLabel(categoryName, lang, dynamicEs) : `${t.filterCategory} · ${filters.category_id}`
 
   const dateChanged = filters.from !== defaults.from || filters.to !== defaults.to
   const activeCount = filters.tags.length
@@ -84,7 +62,8 @@ export default function GlobalFilterBar({ filters, defaults, accounts, categorie
       >
         <IconFilter size={16} />
         <span className="filter-bar-toggle__label">{t.btnFilters}</span>
-        <span className="filter-bar-toggle__summary">{periodSummary}</span>
+        <span className="filter-bar-toggle__summary"><PeriodLabel from={filters.from} to={filters.to} /></span>
+        {!filters.account_id && <span className="filter-bar-toggle__account">{t.filterAllAccounts}</span>}
         {activeCount > 0 && (
           <span className="filter-bar-toggle__count">{t.filtersActiveCount(activeCount)}</span>
         )}
@@ -92,47 +71,7 @@ export default function GlobalFilterBar({ filters, defaults, accounts, categorie
       </button>
 
       <div className="filter-bar-body" id={ids.body}>
-        <div className="filter-group filter-group-period">
-          <label htmlFor={ids.period}>{t.filterPresetsLabel}</label>
-          <select
-            id={ids.period}
-            value={activePreset ?? CUSTOM_PERIOD}
-            onChange={e => {
-              const preset = RANGE_PRESETS.find(p => p === e.target.value)
-              if (!preset) return
-              lastPickedPreset = preset
-              setPickedPreset(preset)
-              set({ ...presetRange(preset), day: undefined })
-            }}
-          >
-            {RANGE_PRESETS.map(p => (
-              <option key={p} value={p}>{presetLabels[p]}</option>
-            ))}
-            {!activePreset && <option value={CUSTOM_PERIOD} disabled>{t.filterPresetCustom}</option>}
-          </select>
-        </div>
-
-        <div className="date-range-wrap">
-          <div className="filter-group">
-            <label htmlFor={ids.from}>{t.filterFrom}</label>
-            <DatePicker
-              id={ids.from}
-              value={filters.from}
-              onChange={v => set({ from: v })}
-              ariaLabel={t.filterFrom}
-            />
-          </div>
-          <span className="date-range-sep" aria-hidden="true">—</span>
-          <div className="filter-group">
-            <label htmlFor={ids.to}>{t.filterTo}</label>
-            <DatePicker
-              id={ids.to}
-              value={filters.to}
-              onChange={v => set({ to: v })}
-              ariaLabel={t.filterTo}
-            />
-          </div>
-        </div>
+        <PeriodFields range={filters} onChange={range => set({ ...range, day: undefined })} />
 
         <div className="filter-group">
           <label htmlFor={ids.account}>{t.filterAccount}</label>
@@ -152,21 +91,34 @@ export default function GlobalFilterBar({ filters, defaults, accounts, categorie
           </select>
         </div>
 
-        {tags.length > 0 && (
-          <div className="filter-group">
-            <label id={ids.tags}>{t.filterTag}</label>
-            <TagFilterSelect
-              availableTags={tags}
-              selected={filters.tags}
-              onChange={next => set({ tags: next })}
-              labelledBy={ids.tags}
-            />
+        {tags.length > 0 && <>
+          <button type="button" className="btn-secondary filter-tag-toggle" aria-expanded={tagsOpen}
+            aria-controls={`${uid}-choices`} onClick={() => setTagsOpen(!tagsOpen)}>
+            <IconTag size={15} /><span id={ids.tags}>{t.filterTag}</span>
+            {filters.tags.length > 0 && ` (${filters.tags.length})`}<IconChevronDown size={15} />
+          </button>
+          <div className="filter-group filter-group-tags" id={`${uid}-choices`} hidden={!tagsOpen}>
+            {tagsOpen && (
+              <TagFilterSelect
+                availableTags={tags}
+                selected={filters.tags}
+                onChange={next => set({ tags: next })}
+                labelledBy={ids.tags}
+              />
+            )}
           </div>
-        )}
+        </>}
       </div>
 
       {hasClearable && (
         <div className="filter-chips">
+          {filters.account_id !== undefined && (
+            <span className="filter-chip">
+              {accountName ?? `${t.filterAccount} · ${filters.account_id}`}
+              <button type="button" className="filter-chip-remove" onClick={() => set({ account_id: undefined })}
+                aria-label={t.tagChipRemoveNamed(accountName ?? t.filterAccount)}><IconClose size={13} /></button>
+            </span>
+          )}
           {filters.flow !== undefined && (
             <span className="filter-chip filter-chip-flow">
               {filters.flow === 'expense'
@@ -180,14 +132,14 @@ export default function GlobalFilterBar({ filters, defaults, accounts, categorie
               ><IconClose size={13} /></button>
             </span>
           )}
-          {activeCategoryName !== undefined && (
+          {filters.category_id !== undefined && (
             <span className="filter-chip">
-              {categoryLabel(activeCategoryName, lang, dynamicEs)}
+              {category}
               <button
                 type="button"
                 className="filter-chip-remove"
                 onClick={() => set({ category_id: undefined })}
-                aria-label={t.tagChipRemoveNamed(categoryLabel(activeCategoryName, lang, dynamicEs))}
+                aria-label={t.tagChipRemoveNamed(category)}
               ><IconClose size={13} /></button>
             </span>
           )}

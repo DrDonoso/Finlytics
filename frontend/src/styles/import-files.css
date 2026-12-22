@@ -172,6 +172,11 @@
   letter-spacing: 0.04em;
 }
 .batch-accordion-file-content { padding: 0 8px; }
+@media (max-width: 767px) {
+  .batch-accordion-header { flex-wrap: wrap; }
+  .batch-accordion-meta { flex-basis: 100%; flex-wrap: wrap; }
+  .batch-accordion-label { white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* Confirming step */
 .batch-confirming-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; }

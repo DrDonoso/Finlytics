@@ -36,7 +36,6 @@ function Harness({ initial, onPatch }: { initial: EditRow[]; onPatch: (key: numb
   return (
     <ImportPreviewTable
       rows={rows}
-      accounts={[]}
       categories={[]}
       allTags={[]}
       suggestedColors={{}}

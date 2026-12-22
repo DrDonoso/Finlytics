@@ -1,9 +1,11 @@
 import { useState, useMemo, useId } from 'react'
 import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Category, GlobalFilters, Tag, Transaction, TransactionPage, TransactionsParams } from '../api/types'
+import type { Account, Category, GlobalFilters, Tag, Transaction, TransactionPage, TransactionsParams } from '../api/types'
+import { IS_DEMO } from '../demo/config'
 import { updateTransaction } from '../api/client'
-import { queryKeys, useTransactions } from '../api/queries'
+import { firstLedgerPage, queryKeys, useTransactions } from '../api/queries'
+import { errorMessage } from '../api/errors'
 import { useT, categoryLabel, formatDate, DEFAULT_TAG_COLOR, tagTextColor } from '../i18n'
 import CategorySelect from './CategorySelect'
 import TagEditor from './TagEditor'
@@ -11,14 +13,17 @@ import RuleFormModal from './RuleFormModal'
 import TransactionDetailModal from './TransactionDetailModal'
 import CardHeader from './CardHeader'
 import CategoryBadge from './CategoryBadge'
-import { useIsMobile } from '../hooks/useIsMobile'
-import { IconAlert, IconReceipt, IconCheck, IconClose, IconSettings, IconPencil, IconArrowLeft, IconArrowRight } from './icons'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { IconReceipt, IconCheck, IconClose, IconSettings, IconPencil, IconArrowLeft, IconArrowRight, IconChevronRight } from './icons'
+import Money from './Money'
+import QueryFailure from './QueryFailure'
 import SortableTh from './SortableTh'
 import { parseAmount } from '../utils/parseNumber'
 import { useToast } from '../contexts/ToastContext'
 
 interface Props {
   globalFilters: GlobalFilters
+  accounts?: Account[]
   categories: Category[]
   allTags: Tag[]
   pageSize?: number
@@ -40,13 +45,12 @@ interface EditData {
   merchant: string
 }
 
-const LIMIT = 10
-
-export default function TransactionsTable({ globalFilters, categories, allTags, pageSize, description, amountMin, amountMax, merchant, hideInternalFilters, onEditSuccess, headerAction }: Props) {
-  const { t, lang, formatCurrency } = useT()
+export default function TransactionsTable({ globalFilters, accounts, categories, allTags, pageSize, description, amountMin, amountMax, merchant, hideInternalFilters, onEditSuccess, headerAction }: Props) {
+  const { t, lang, locale, formatCurrency, formatNumber } = useT()
   const showToast = useToast()
   const queryClient = useQueryClient()
-  const limit = pageSize ?? LIMIT
+  const first = firstLedgerPage(globalFilters)
+  const limit = pageSize ?? first.limit
   const [categoryId, setCategoryId] = useState<number | undefined>(undefined)
   const [sortCol,   setSortCol]   = useState<string>('date')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
@@ -58,7 +62,7 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
 
   const [createRuleFor, setCreateRuleFor] = useState<Transaction | null>(null)
   const [detailTx,      setDetailTx]      = useState<Transaction | null>(null)
-  const isMobile = useIsMobile()
+  const compact = useMediaQuery('(max-width: 1199px)')
   const categoryFilterId = useId()
 
   // ── Dynamic ES labels for non-base categories
@@ -107,17 +111,12 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
   }, [categories])
 
   const filters: TransactionsParams = {
-    from:        globalFilters.from,
-    to:          globalFilters.to,
-    account_id:  globalFilters.account_id,
+    ...first,
     category_id: categoryId ?? globalFilters.category_id,
-    tags:        globalFilters.tags.length > 0 ? globalFilters.tags : undefined,
-    flow:        globalFilters.flow,
     description: description,
     amount_min:  amountMin,
     amount_max:  amountMax,
-    merchant:    merchant,
-    day:         globalFilters.day || undefined,
+    merchant:    merchant ?? globalFilters.merchant,
     limit:       limit,
     sort:        sortCol,
     order:       sortOrder,
@@ -133,8 +132,7 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
   }
 
   const params: TransactionsParams = { ...filters, offset: page * limit }
-  const { data, isPending: loading, isPlaceholderData, error: queryError } = useTransactions(params)
-  const error = queryError ? String(queryError) : null
+  const { data, isPending: loading, isPlaceholderData, error, refetch } = useTransactions(params)
 
   // Patches the row in place instead of refetching: an edit that moves the row
   // out of the current filter must not make it vanish under the cursor.
@@ -186,9 +184,8 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
       setEditingId(null)
       setEditData(null)
       onEditSuccess?.()
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setSaveError(msg.includes('409') ? t.tableSaveError : t.tableSaveError)
+    } catch {
+      setSaveError(t.tableSaveError)
     } finally {
       setSaving(false)
     }
@@ -219,10 +216,37 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
     )
   }
 
+  const sorts = [
+    { column: 'date', order: 'desc', label: t.newestFirst },
+    { column: 'date', order: 'asc', label: t.oldestFirst },
+    { column: 'amount', order: 'desc', label: t.highestAmount },
+    { column: 'amount', order: 'asc', label: t.lowestAmount },
+    ...['account', 'description', 'merchant', 'category'].flatMap((column, i) => {
+      const label = [t.tableColAccount, t.tableColDesc, t.colMerchant, t.tableColCategory][i]
+      return [{ column, order: 'asc' as const, label: `${label} ↑` }, { column, order: 'desc' as const, label: `${label} ↓` }]
+    }),
+  ] as const
+  const compactMode = compact && editingId === null
+  const formatDay = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' })
+
   return (
     <>
-      <div className="card">
-      <CardHeader title={t.tableTitle} action={headerAction} />
+      <div className={`card ledger-card${compactMode ? ' ledger-card--compact' : ''}`}>
+      <CardHeader title={data ? t.ledgerCount(formatNumber(data.total, { decimals: 0 }), data.total === 1) : t.tableTitle} action={
+        (compactMode || headerAction) && (
+          <div className="ledger-actions">
+            {compactMode && (
+              <select aria-label={t.sortTransactions} value={`${sortCol}:${sortOrder}`} onChange={event => {
+                const sort = sorts.find(s => `${s.column}:${s.order}` === event.target.value)
+                if (sort) { setSortCol(sort.column); setSortOrder(sort.order) }
+              }}>
+                {sorts.map(s => <option key={`${s.column}:${s.order}`} value={`${s.column}:${s.order}`}>{s.label}</option>)}
+              </select>
+            )}
+            {headerAction}
+          </div>
+        )
+      } />
 
       {!hideInternalFilters && (
         <div className="table-filters">
@@ -242,12 +266,7 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
         </div>
       )}
 
-      {error && (
-        <div className="state-box error">
-          <IconAlert size={18} />
-          <span>{t.tableErrorLoading}{error}</span>
-        </div>
-      )}
+      {error && <QueryFailure message={`${t.tableErrorLoading}${errorMessage(error, t)}`} retry={refetch} />}
 
       {!error && loading && (
         <div>
@@ -266,7 +285,35 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
 
       {!error && !loading && data && data.items.length > 0 && (
         <>
-          <div className="table-wrapper" aria-busy={isPlaceholderData} style={isPlaceholderData ? { opacity: 0.6 } : undefined}>
+          {compactMode ? (
+            <ul className="ledger-list" aria-busy={isPlaceholderData}>
+              {data.items.map((tx, i) => {
+                const firstOfDay = sortCol === 'date' && tx.transaction_date !== data.items[i - 1]?.transaction_date
+                const account = accounts?.find(a => a.name === tx.account)
+                const lastDigits = account?.account_number_masked?.slice(-4)
+                return (
+                  <li key={tx.id}>
+                    {firstOfDay && <h3>{formatDay.format(new Date(`${tx.transaction_date}T12:00:00`))}</h3>}
+                    <button type="button" className="ledger-entry" disabled={isPlaceholderData} onClick={() => setDetailTx(tx)}>
+                      <span className="ledger-summary">
+                        <strong>{tx.merchant || tx.description}</strong>
+                        <span>
+                          <CategoryBadge label={categoryLabel(tx.category, lang, dynamicEs)} color={categoryColorMap[tx.category]} />
+                          {' · '}{tx.account}{lastDigits && ` •${lastDigits}`}
+                        </span>
+                        {sortCol !== 'date' && <span>{formatDate(tx.transaction_date, lang)}</span>}
+                        {tx.is_system && <span>{t.systemTxBadge}</span>}
+                      </span>
+                      <Money value={tx.amount} currency={tx.currency} signed className={`td-amount ${tx.amount < 0 ? 'neg' : 'pos'}`} />
+                      <IconChevronRight size={16} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- allow keyboard scrolling of wide ledgers
+          <section className="table-wrapper" tabIndex={0} aria-label={t.tableTitle} aria-busy={isPlaceholderData} style={isPlaceholderData ? { opacity: 0.6 } : undefined}>
             <table className="tx-table">
               <thead>
                 <tr>
@@ -384,11 +431,7 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
                   }
 
                   return (
-                    <tr
-                      key={tx.id}
-                      className={isMobile ? 'tr-mobile-tappable' : undefined}
-                      onClick={() => { if (isMobile) setDetailTx(tx) }}
-                    >
+                    <tr key={tx.id}>
                       <td className="td-date">{formatDate(tx.transaction_date, lang)}</td>
                       <td className="td-account">{tx.account}</td>
                       <td className="td-description" title={tx.description}>
@@ -423,24 +466,21 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
                         )}
                       </td>
                       <td className={`td-amount private ${tx.amount < 0 ? 'neg' : 'pos'}`}>
-                        {formatCurrency(tx.amount)}
+                        {formatCurrency(tx.amount, tx.currency)}
                       </td>
                       <td className="td-row-actions">
                         <div className="td-actions">
-                          <button
+                          {!IS_DEMO && <button
                             className="btn-row-icon btn-create-rule"
-                            onClick={e => { e.stopPropagation(); setCreateRuleFor(tx) }}
+                            disabled={isPlaceholderData}
+                            onClick={() => setCreateRuleFor(tx)}
                             title={t.createRuleBtn}
                             aria-label={t.createRuleBtn}
-                          ><IconSettings size={15} /></button>
+                          ><IconSettings size={15} /></button>}
                           <button
                             className="btn-row-icon btn-row-edit"
-                            onClick={e => {
-                              e.stopPropagation()
-                              // A card has no room for the inline editor; the detail sheet edits the same fields.
-                              if (isMobile) setDetailTx(tx)
-                              else startEdit(tx)
-                            }}
+                            disabled={isPlaceholderData}
+                            onClick={() => startEdit(tx)}
                             title={t.tableEditRow}
                             aria-label={t.tableEditRow}
                           ><IconPencil size={15} /></button>
@@ -451,7 +491,8 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
                 })}
               </tbody>
             </table>
-          </div>
+          </section>
+          )}
 
           <div className="pagination">
             <span>{data.total > 0 ? t.tablePaginationInfo(start, end, data.total) : '0'}</span>
@@ -466,7 +507,7 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
       )}
     </div>
 
-      {createRuleFor && (
+      {!IS_DEMO && createRuleFor && (
         <RuleFormModal
           initialValues={{
             description_mode:  'contains',
@@ -477,7 +518,11 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
           }}
           categories={categories}
           availableTags={allTags}
-          onSave={() => { setCreateRuleFor(null); showToast(t.createRuleToast) }}
+          onSave={(_, applied) => {
+            setCreateRuleFor(null)
+            if (applied != null) setDetailTx(null)
+            showToast(applied == null ? t.createRuleToast : t.rulesSaveAndApplyToast(applied))
+          }}
           onClose={() => setCreateRuleFor(null)}
         />
       )}
@@ -486,6 +531,8 @@ export default function TransactionsTable({ globalFilters, categories, allTags, 
         <TransactionDetailModal
           key={detailTx.id}
           tx={detailTx}
+          startInDetail
+          onCreateRule={IS_DEMO ? undefined : () => setCreateRuleFor(detailTx)}
           sortedBaseCategories={sortedBaseCategories}
           dbExtraCategories={dbExtraCategories}
           allTags={allTags}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useSearchParams } from 'react-router'
 import type { TransactionsViewFilters } from '../api/types'
 import type { DateRange } from '../utils'
+import { parseAmount } from '../utils/parseNumber'
 
 export type FiltersUpdate =
   | TransactionsViewFilters
@@ -11,7 +12,7 @@ const FILTER_KEYS = new Set([
   'from', 'to', 'account_id', 'category_id', 'tag', 'flow', 'merchant', 'q', 'min', 'max', 'day',
 ])
 
-function isIsoDate(value: string): boolean {
+export function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const [y, m, d] = value.split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d))
@@ -147,7 +148,7 @@ function isAmountKey(key: DebouncedKey): key is 'amount_min' | 'amount_max' {
 function normalizeInput(key: DebouncedKey, raw: string): string {
   const trimmed = raw.trim()
   if (!isAmountKey(key) || trimmed === '') return trimmed
-  const n = Number(trimmed)
+  const n = parseAmount(trimmed)
   return Number.isFinite(n) && n >= 0 ? String(n) : ''
 }
 
@@ -176,6 +177,7 @@ export function useDebouncedFilter(
   const expected = useRef(committed)
 
   useEffect(() => {
+    if (isAmountKey(key) && raw.trim() && !(parseAmount(raw) >= 0)) return
     const value = normalizeInput(key, raw)
     if (value === expected.current) return
     const timer = setTimeout(() => {

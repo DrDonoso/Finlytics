@@ -3,12 +3,13 @@ import { errorMessage } from '../api/errors'
 import { useCombinedOverview } from '../api/queries'
 import { getPluginLogo, pluginInitial } from '../investments/registry'
 import { useT } from '../i18n'
-import { IconAlert, IconLoading, IconChevronRight } from './icons'
-import { Private } from './Money'
+import { IconAlert, IconLoading, IconArrowRight } from './icons'
+import Money, { Percent } from './Money'
 import CardHeader from './CardHeader'
+import QueryFailure from './QueryFailure'
 
 export default function InvestmentSnapshotCard() {
-  const { t, formatCurrency } = useT()
+  const { t } = useT()
   const overviewQuery = useCombinedOverview()
   const loading = overviewQuery.isPending
   const error = overviewQuery.error
@@ -18,7 +19,7 @@ export default function InvestmentSnapshotCard() {
     <div className="card inv-snapshot-card">
       <CardHeader
         title={t.invSnapshotTitle}
-        action={<Link to="/investments" className="card-link">{t.invSnapshotGoTo} <IconChevronRight size={14} /></Link>}
+        action={<Link to="/investments" className="card-link">{t.invSnapshotGoTo} <IconArrowRight size={15} /></Link>}
       />
 
       {loading ? (
@@ -27,16 +28,25 @@ export default function InvestmentSnapshotCard() {
           <span>{t.loading}</span>
         </div>
       ) : error ? (
-        <div className="state-box error">
-          <IconAlert size={18} />
-          <span>{errorMessage(error, t)}</span>
-        </div>
+        <QueryFailure message={errorMessage(error, t)} retry={overviewQuery.refetch} />
       ) : data && data.providers.length > 0 ? (
         <div className="inv-snapshot-body">
           <div className="inv-snapshot-total">
-            <span className="inv-snapshot-total-label">{t.invCombinedTotalValue}</span>
-            <span className="inv-snapshot-total-value">{data.total_value_eur == null ? '—' : <Private>{formatCurrency(data.total_value_eur)}</Private>}</span>
+            <Money className="inv-snapshot-total-value" value={data.total_value_eur} />
+            {!data.partial && data.total_gain_loss_pct != null && (
+              <span className={`period-delta ${data.total_gain_loss_pct >= 0 ? 'increase' : 'decrease'}`}>
+                <Percent value={data.total_gain_loss_pct} signed />
+                {data.providers.some(p => p.cost_basis_at_current_fx) && ` · ${t.fxToday}`}
+              </span>
+            )}
           </div>
+          {!data.partial && data.total_value_eur > 0 && (
+            <div className="allocation-track" aria-hidden="true">
+              {data.providers.map(p => p.value_eur != null && p.value_eur > 0 && (
+                <span key={p.id} style={{ flex: p.value_eur }} />
+              ))}
+            </div>
+          )}
           {data.partial && (
             <p className="inv-snapshot-partial">
               <IconAlert size={13} />
@@ -52,7 +62,10 @@ export default function InvestmentSnapshotCard() {
                   <span className="plugin-logo-fallback inv-snapshot-provider-logo" aria-hidden="true">{pluginInitial(p.name)}</span>
                 )}
                 <span className="inv-snapshot-provider-name">{p.name}</span>
-                <span className="inv-snapshot-provider-value">{p.value_eur == null ? '—' : <Private>{formatCurrency(p.value_eur)}</Private>}</span>
+                {!data.partial && p.value_eur != null && data.total_value_eur > 0 && (
+                  <Percent className="provider-share" value={p.value_eur / data.total_value_eur} unit="fraction" />
+                )}
+                <Money className="inv-snapshot-provider-value" value={p.value_eur} />
               </Link>
             ))}
           </div>
@@ -61,7 +74,7 @@ export default function InvestmentSnapshotCard() {
         <div className="state-box">
           <span>{t.invSnapshotNoConnections}</span>
           <Link to="/investments" className="btn-secondary inv-snapshot-cta">
-            {t.invSnapshotGoTo} <IconChevronRight size={14} />
+            {t.invSnapshotGoTo} <IconArrowRight size={15} />
           </Link>
         </div>
       )}

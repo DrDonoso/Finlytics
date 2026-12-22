@@ -9,7 +9,7 @@ interface MoneyProps {
   /** Rendered when there is no value. Never blurred — it leaks nothing. */
   fallback?: string
   className?: string
-  currency?: 'EUR' | 'USD'
+  currency?: string
 }
 
 function classes(base: string, extra?: string): string {

@@ -17,6 +17,8 @@ import {
   getMortgageNetWorth,
   getNotifications,
   getOverview,
+  getOverviewMonths,
+  getStatementOriginals,
   getTags,
   getTransactions,
   putImportSummarySettings,
@@ -38,6 +40,8 @@ const READS: Array<[string, () => Promise<unknown>]> = [
   ['getMortgageNetWorth', getMortgageNetWorth],
   ['getNotifications', getNotifications],
   ['getOverview', getOverview],
+  ['getOverviewMonths', getOverviewMonths],
+  ['getStatementOriginals', () => getStatementOriginals(2026, 11)],
   ['getTags', getTags],
   ['getTransactions', getTransactions],
 ]
