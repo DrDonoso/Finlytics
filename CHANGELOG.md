@@ -4,6 +4,15 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261222] - 2026-12-22
+
+- Separate net worth from monthly cash flow and keep drill-downs scoped to the selected period.
+- Make spending, investments and mortgage data readable by touch, keyboard and at narrow widths.
+- Keep private conversations hidden, link reproducible answers and require recalculation before recording a prepayment.
+- Review bank imports by account, explain duplicates and provide explicit confirmation and recovery for data changes.
+- Refresh the bilingual interface, regression coverage and synthetic demo screenshots.
+
+
 ## [20261219.03] - 2026-12-19
 
 - [Release notes](https://github.com/fastapi/fastapi/releases)
