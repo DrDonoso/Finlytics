@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useT } from '../i18n'
 import { usePrivacy } from '../contexts/PrivacyContext'
 import { IconSun, IconMoon, IconMonitor, IconEye, IconEyeOff } from '../components/icons'
+import Money from '../components/Money'
 
 export default function AppearancePage() {
   const { t } = useT()
@@ -16,12 +17,12 @@ export default function AppearancePage() {
     { value: 'system', label: t.themeSystem, icon: <IconMonitor size={16} /> },
   ]
 
-  const paletteOptions: { value: AccentPalette; label: string; swatches: string[] }[] = [
-    { value: 'classic', label: t.paletteClassicBlue, swatches: ['#2563eb', '#dbeafe', '#1d4ed8'] },
-    { value: 'emerald', label: t.paletteEmerald, swatches: ['#047857', '#d1fae5', '#065f46'] },
-    { value: 'violet', label: t.paletteViolet, swatches: ['#7c3aed', '#ede9fe', '#6d28d9'] },
-    { value: 'amber', label: t.paletteAmber, swatches: ['#b45309', '#fef3c7', '#92400e'] },
-    { value: 'contrast', label: t.paletteHighContrast, swatches: ['#111827', '#f8fafc', '#000000'] },
+  const paletteOptions: { value: AccentPalette; label: string }[] = [
+    { value: 'classic', label: t.paletteClassicBlue },
+    { value: 'emerald', label: t.paletteEmerald },
+    { value: 'violet', label: t.paletteViolet },
+    { value: 'amber', label: t.paletteAmber },
+    { value: 'contrast', label: t.paletteHighContrast },
   ]
 
   return (
@@ -59,12 +60,13 @@ export default function AppearancePage() {
               onClick={() => setPalette(opt.value)}
               aria-pressed={palette === opt.value}
             >
-              <span className="palette-swatch-row" aria-hidden="true">
-                {opt.swatches.map(color => (
-                  <span key={color} className="palette-swatch" style={{ background: color }} />
-                ))}
-              </span>
               <span>{opt.label}</span>
+              <span className="palette-sample" data-palette={opt.value} aria-hidden="true">
+                <span>{t.paletteExample} <Money value={125.50} signed /></span>
+                <svg viewBox="0 0 120 28" fill="none">
+                  <path d="M2 24 24 12 47 18 69 7 91 12 118 3" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+                </svg>
+              </span>
             </button>
           ))}
         </div>

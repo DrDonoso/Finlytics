@@ -1,12 +1,16 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { SummaryParams } from '../api/types'
-import { useAccounts, useCategories, useTags, useOverview, queryKeys } from '../api/queries'
-import { errorMessage } from '../api/errors'
+import { useAccounts, useCategories, useTags, useOverview } from '../api/queries'
 import { useT, categoryLabel, formatDate, DEFAULT_TAG_COLOR, tagTextColor } from '../i18n'
 import TransactionsTable from '../components/TransactionsTable'
 import TagFilterSelect from '../components/TagFilterSelect'
-import DatePicker from '../components/DatePicker'
+import PeriodFields, { PeriodLabel } from '../components/PeriodFields'
+import FinanceNav from '../components/FinanceNav'
+import NumericInput from '../components/NumericInput'
+import Money from '../components/Money'
+import QueryFailure from '../components/QueryFailure'
+import { parseAmount } from '../utils/parseNumber'
 import { IconArrowDown, IconArrowUp, IconClose, IconTag } from '../components/icons'
 import { useDebouncedFilter, useUrlFilters } from '../hooks/useUrlFilters'
 import type { DateRange } from '../utils'
@@ -17,7 +21,7 @@ function openRange(): DateRange {
 }
 
 export default function TransactionsPage() {
-  const { t, lang, formatCurrency } = useT()
+  const { t, lang } = useT()
   const queryClient = useQueryClient()
   const { filters, setFilters } = useUrlFilters(openRange)
 
@@ -27,11 +31,10 @@ export default function TransactionsPage() {
   const allTags    = useTags().data       ?? EMPTY
 
   const [panelOpen, setPanelOpen] = useState(false)
+  const [searchMerchant, setSearchMerchant] = useState(!!filters.merchant && !filters.description)
   const uid = useId()
   const ids = {
     panel:     `${uid}-panel`,
-    from:      `${uid}-from`,
-    to:        `${uid}-to`,
     account:   `${uid}-account`,
     category:  `${uid}-category`,
     tags:      `${uid}-tags`,
@@ -63,7 +66,6 @@ export default function TransactionsPage() {
   const overviewQuery = useOverview(overviewParams)
   const overview = overviewQuery.data ?? null
   const overviewLoading = overviewQuery.isPending
-  const overviewError = overviewQuery.error ? errorMessage(overviewQuery.error, t) : null
 
   function clearFilters() {
     setFilters({ from: '', to: '', tags: [] })
@@ -81,26 +83,29 @@ export default function TransactionsPage() {
     [categories, lang, dynamicEs],
   )
 
-  // Active filters other than the search box, which is always visible anyway
-  const activeFilterCount = (filters.from ? 1 : 0)
-    + (filters.to ? 1 : 0)
+  // A range is one choice, even when both bounds are set.
+  const activeFilterCount = (filters.from || filters.to ? 1 : 0)
     + (filters.account_id !== undefined ? 1 : 0)
     + (filters.category_id !== undefined ? 1 : 0)
     + filters.tags.length
     + (filters.amount_min !== undefined ? 1 : 0)
     + (filters.amount_max !== undefined ? 1 : 0)
     + (filters.merchant !== undefined ? 1 : 0)
+    + (filters.description !== undefined ? 1 : 0)
     + (filters.flow !== undefined ? 1 : 0)
     + (filters.day !== undefined ? 1 : 0)
 
   const activeAccountName  = accounts.find(a => a.id === filters.account_id)?.name
   const activeCategoryName = categories.find(c => c.id === filters.category_id)?.name
+  const amountError = (raw: string) => raw.trim() && !(parseAmount(raw) >= 0) ? t.formInvalidNumber : null
 
   return (
-    <main className="tx-page">
+    <main className="tx-page ledger-page">
       <div className="tx-page-header">
         <h1 className="tx-page-title">{t.txTitle}</h1>
+        {!filters.from && !filters.to && !filters.day && <span className="period-caption">{t.filterPresetAll}</span>}
       </div>
+      <FinanceNav filters={filters} />
 
       {/* ── Toolbar: search + filters toggle ─────────────────── */}
       <div className="tx-toolbar">
@@ -110,11 +115,16 @@ export default function TransactionsPage() {
           </svg>
           <input
             type="text"
-            value={descRaw}
-            placeholder={t.searchPlaceholder}
-            aria-label={t.filterDescription}
-            onChange={e => setDescRaw(e.target.value)}
+            value={searchMerchant ? merchantRaw : descRaw}
+            placeholder={t.ledgerSearch}
+            aria-label={searchMerchant ? t.filterMerchant : t.filterDescription}
+            onChange={e => (searchMerchant ? setMerchantRaw : setDescRaw)(e.target.value)}
           />
+          <select aria-label={t.filterBy} value={searchMerchant ? 'merchant' : 'description'}
+            onChange={event => setSearchMerchant(event.target.value === 'merchant')}>
+            <option value="description">{t.filterDescription}</option>
+            <option value="merchant">{t.filterMerchant}</option>
+          </select>
         </div>
         <button
           type="button"
@@ -136,27 +146,7 @@ export default function TransactionsPage() {
       {/* ── Filter panel (collapsible) ────────────────────────── */}
       {panelOpen && (
         <div className="tx-filter-panel" id={ids.panel}>
-          <div className="date-range-wrap">
-            <div className="filter-group">
-              <label htmlFor={ids.from}>{t.filterFrom}</label>
-              <DatePicker
-                id={ids.from}
-                value={filters.from}
-                onChange={v => setFilters(f => ({ ...f, from: v }))}
-                ariaLabel={t.filterFrom}
-              />
-            </div>
-            <span className="date-range-sep" aria-hidden="true">—</span>
-            <div className="filter-group">
-              <label htmlFor={ids.to}>{t.filterTo}</label>
-              <DatePicker
-                id={ids.to}
-                value={filters.to}
-                onChange={v => setFilters(f => ({ ...f, to: v }))}
-                ariaLabel={t.filterTo}
-              />
-            </div>
-          </div>
+          <PeriodFields range={filters} onChange={range => setFilters(f => ({ ...f, ...range, day: undefined }))} />
 
           <div className="filter-group">
             <label htmlFor={ids.account}>{t.filterAccount}</label>
@@ -204,38 +194,33 @@ export default function TransactionsPage() {
 
           <div className="filter-group">
             <label htmlFor={ids.amountMin}>{t.filterAmountMin}</label>
-            <input
+            <NumericInput
               id={ids.amountMin}
-              type="number"
-              min="0"
-              step="0.01"
               value={amountMinRaw}
               placeholder="0"
-              onChange={e => setAmountMinRaw(e.target.value)}
+              onChange={setAmountMinRaw}
+              error={amountError(amountMinRaw)}
             />
           </div>
 
           <div className="filter-group">
             <label htmlFor={ids.amountMax}>{t.filterAmountMax}</label>
-            <input
+            <NumericInput
               id={ids.amountMax}
-              type="number"
-              min="0"
-              step="0.01"
               value={amountMaxRaw}
               placeholder="∞"
-              onChange={e => setAmountMaxRaw(e.target.value)}
+              onChange={setAmountMaxRaw}
+              error={amountError(amountMaxRaw)}
             />
           </div>
 
           <div className="filter-group">
-            <label htmlFor={ids.merchant}>{t.filterMerchant}</label>
+            <label htmlFor={ids.merchant}>{searchMerchant ? t.filterDescription : t.filterMerchant}</label>
             <input
               id={ids.merchant}
               type="text"
-              value={merchantRaw}
-              placeholder={t.filterMerchant}
-              onChange={e => setMerchantRaw(e.target.value)}
+              value={searchMerchant ? descRaw : merchantRaw}
+              onChange={e => (searchMerchant ? setDescRaw : setMerchantRaw)(e.target.value)}
             />
           </div>
         </div>
@@ -244,17 +229,12 @@ export default function TransactionsPage() {
       {/* ── Active filter chips ───────────────────────────────── */}
       {activeFilterCount > 0 && (
         <div className="tx-chips">
-          {filters.from !== '' && (
-            <FilterChip
-              label={`${t.filterFrom}: ${formatDate(filters.from, lang)}`}
-              onRemove={() => setFilters(f => ({ ...f, from: '' }))}
-            />
-          )}
-          {filters.to !== '' && (
-            <FilterChip
-              label={`${t.filterTo}: ${formatDate(filters.to, lang)}`}
-              onRemove={() => setFilters(f => ({ ...f, to: '' }))}
-            />
+          {(filters.from || filters.to) && (
+            <span className="filter-chip">
+              <PeriodLabel from={filters.from} to={filters.to} />
+              <button type="button" className="filter-chip-remove" aria-label={t.tagChipRemoveNamed(t.selectedPeriod)}
+                onClick={() => setFilters(f => ({ ...f, from: '', to: '' }))}><IconClose size={13} /></button>
+            </span>
           )}
           {filters.day !== undefined && (
             <FilterChip
@@ -270,15 +250,15 @@ export default function TransactionsPage() {
               onRemove={() => setFilters(f => ({ ...f, flow: undefined }))}
             />
           )}
-          {activeAccountName !== undefined && (
+          {filters.account_id !== undefined && (
             <FilterChip
-              label={activeAccountName}
+              label={activeAccountName ?? `${t.filterAccount} · ${filters.account_id}`}
               onRemove={() => setFilters(f => ({ ...f, account_id: undefined }))}
             />
           )}
-          {activeCategoryName !== undefined && (
+          {filters.category_id !== undefined && (
             <FilterChip
-              label={categoryLabel(activeCategoryName, lang, dynamicEs)}
+              label={activeCategoryName ? categoryLabel(activeCategoryName, lang, dynamicEs) : `${t.filterCategory} · ${filters.category_id}`}
               onRemove={() => setFilters(f => ({ ...f, category_id: undefined }))}
             />
           )}
@@ -305,15 +285,23 @@ export default function TransactionsPage() {
           })}
           {filters.amount_min !== undefined && (
             <FilterChip
-              label={`${t.filterAmountMin}: ${filters.amount_min}`}
+              label={t.filterAmountMin}
+              amount={filters.amount_min}
+              currency={overview?.currency}
               onRemove={() => setFilters(f => ({ ...f, amount_min: undefined }))}
             />
           )}
           {filters.amount_max !== undefined && (
             <FilterChip
-              label={`${t.filterAmountMax}: ${filters.amount_max}`}
+              label={t.filterAmountMax}
+              amount={filters.amount_max}
+              currency={overview?.currency}
               onRemove={() => setFilters(f => ({ ...f, amount_max: undefined }))}
             />
+          )}
+          {filters.description && (
+            <FilterChip label={`${t.filterDescription}: ${filters.description}`}
+              onRemove={() => setFilters(f => ({ ...f, description: undefined }))} />
           )}
           {filters.merchant !== undefined && (
             <FilterChip
@@ -328,7 +316,7 @@ export default function TransactionsPage() {
       )}
 
       {/* ── Totals panel ──────────────────────────────────── */}
-      <div className="tx-totals">
+      <div className="tx-totals ledger-totals">
         {overviewLoading ? (
           [0, 1].map(i => (
             <div key={i} className="tx-total">
@@ -336,19 +324,21 @@ export default function TransactionsPage() {
               <div className="skeleton" style={{ width: 110, height: 26 }} />
             </div>
           ))
-        ) : overviewError ? (
-          <div className="tx-total" style={{ color: 'var(--expense)', fontSize: 13 }}>
-            {t.kpiErrorLoading}{overviewError}
-          </div>
+        ) : overviewQuery.error ? (
+          <QueryFailure message={t.statementSummaryError} retry={overviewQuery.refetch} />
         ) : overview ? (
           <>
+            <div className="tx-total">
+              <span className="tx-total-label">{t.kpiCurrentNet}</span>
+              <Money className="tx-total-value" value={overview.net} currency={overview.currency} signed />
+            </div>
             <div className="tx-total tx-total--income">
               <span className="tx-total-label">{t.kpiTotalIncome}</span>
-              <span className="tx-total-value private">{formatCurrency(overview.total_income)}</span>
+              <Money className="tx-total-value" value={overview.total_income} currency={overview.currency} />
             </div>
             <div className="tx-total tx-total--expense">
               <span className="tx-total-label">{t.kpiTotalExpense}</span>
-              <span className="tx-total-value private">{formatCurrency(overview.total_expense)}</span>
+              <Money className="tx-total-value" value={overview.total_expense} currency={overview.currency} />
             </div>
           </>
         ) : null}
@@ -357,6 +347,7 @@ export default function TransactionsPage() {
       {/* ── Transactions table (full-page, 25 rows) ───────── */}
       <TransactionsTable
         globalFilters={filters}
+        accounts={accounts}
         categories={categories}
         allTags={allTags}
         pageSize={25}
@@ -365,14 +356,16 @@ export default function TransactionsPage() {
         amountMax={filters.amount_max}
         merchant={filters.merchant}
         hideInternalFilters
-        onEditSuccess={() => queryClient.invalidateQueries({ queryKey: queryKeys.overview(overviewParams) })}
+        onEditSuccess={() => queryClient.invalidateQueries({ queryKey: ['summary'] })}
       />
     </main>
   )
 }
 
-function FilterChip({ label, onRemove, icon, className }: {
+function FilterChip({ label, onRemove, icon, className, amount, currency }: {
   label: string
+  amount?: number
+  currency?: string
   onRemove: () => void
   icon?: ReactNode
   className?: string
@@ -380,7 +373,7 @@ function FilterChip({ label, onRemove, icon, className }: {
   const { t } = useT()
   return (
     <span className={className ? `filter-chip ${className}` : 'filter-chip'}>
-      {icon}{label}
+      {icon}{label}{amount != null && <>: <Money value={amount} currency={currency} /></>}
       <button
         type="button"
         className="filter-chip-remove"

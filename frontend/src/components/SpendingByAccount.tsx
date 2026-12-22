@@ -8,13 +8,14 @@ import { IconAlert, IconLoading, IconBank } from './icons'
 
 interface Props {
   data: AccountSummary[]
+  showContext: boolean
   loading: boolean
   error: string | null
   selectedFlow?: 'expense' | 'income'
   onFlowClick: (flow: 'expense' | 'income' | undefined) => void
 }
 
-export default function SpendingByAccount({ data, loading, error, selectedFlow, onFlowClick }: Props) {
+export default function SpendingByAccount({ data, loading, error, selectedFlow, onFlowClick, showContext }: Props) {
   const { t, formatCurrency, formatCompactCurrency } = useT()
 
   function handleBarClick(flow: 'expense' | 'income') {
@@ -47,7 +48,7 @@ export default function SpendingByAccount({ data, loading, error, selectedFlow, 
       )}
 
       {!error && !loading && data.length > 0 && (
-        <ResponsiveContainer width="100%" height={220} className="chart-value-x">
+        <ResponsiveContainer width="100%" height={Math.max(260, data.length * 56)} className="chart-value-x">
           <BarChart
             data={data}
             layout="vertical"
@@ -99,6 +100,7 @@ export default function SpendingByAccount({ data, loading, error, selectedFlow, 
           </BarChart>
         </ResponsiveContainer>
       )}
+      {showContext && <p className="coverage-note">{t.accountsContext}</p>}
     </div>
   )
 }

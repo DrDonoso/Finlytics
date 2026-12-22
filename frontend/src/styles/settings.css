@@ -4,7 +4,10 @@
   margin: 0 auto;
   padding: 24px;
 }
-.settings-container { max-width: 640px; }
+.settings-container { max-width: 920px; }
+.settings-separator { color: var(--text-muted); font-weight: 400; }
+.advanced-settings { border-top: 1px solid var(--border); margin-top: var(--space-5); }
+.advanced-settings summary { padding-block: var(--space-4); font-weight: 600; cursor: pointer; }
 .settings-heading {
   font-size: 22px;
   font-weight: 700;
@@ -57,7 +60,7 @@
 }
 .notif-settings-notice .icon { flex-shrink: 0; margin-top: 2px; }
 .settings-section-title {
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--text);
   margin-bottom: 16px;
@@ -243,14 +246,14 @@
 }
 .appearance-section + .appearance-section { margin-top: 24px; }
 .appearance-label {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-muted);
   margin: 0;
 }
 .appearance-hint {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--text-base);
   margin-top: 3px;
 }
 
@@ -317,7 +320,8 @@
 }
 .palette-option {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: 12px;
   min-height: 52px;
@@ -336,19 +340,17 @@
   background: rgba(var(--primary-rgb), 0.1);
   color: var(--primary);
 }
-.palette-swatch-row {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
+.palette-sample { display: grid; gap: var(--space-2); color: var(--primary); }
+.palette-sample[data-palette="classic"] { color: #164f89; }
+[data-theme="dark"] .palette-sample[data-palette="classic"] { color: #5aa5ec; }
+.palette-sample svg { width: 100%; max-height: 36px; }
+.palette-sample span { font-size: var(--text-xs); color: var(--text-muted); }
+.palette-sample .num { color: var(--income); }
+@media (max-width: 600px) {
+  .appearance-section .theme-seg-btn { min-width: 0; flex: 1; justify-content: center; padding-inline: var(--space-1); }
+  .palette-option { flex-direction: row; align-items: center; }
+  .palette-sample { width: 52%; }
 }
-.palette-swatch {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--surface);
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px var(--border);
-}
-.palette-swatch + .palette-swatch { margin-left: -5px; }
 
 /* ─── Toast — mobile full-width ─────────────────────────────────────── */
 @media (max-width: 480px) {
@@ -397,7 +399,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 .tx-page {
-  padding: 20px 24px;
+  padding: var(--space-6) var(--space-page);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -428,6 +430,8 @@
 /* Search wrapper: relative so the magnifier icon can be inset */
 .tx-search {
   position: relative;
+  display: flex;
+  gap: var(--space-1);
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -444,11 +448,12 @@
 /* Matches .filter-group input exactly — same height, border, radius, focus ring */
 .tx-search input {
   width: 100%;
+  min-width: 0;
   height: 44px;
   padding: 0 10px 0 36px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   font-size: 13px;
   font-family: inherit;
@@ -459,6 +464,21 @@
 
 .tx-search input::placeholder { color: var(--text-muted); }
 .tx-search input:focus { border-color: var(--primary); }
+.tx-search select, .ledger-actions select {
+  max-width: 44%;
+  min-width: 0;
+  height: 44px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--space-2);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: var(--text-sm);
+}
+.tx-search select { flex-shrink: 0; width: 119px; padding-inline: var(--space-1); }
+.ledger-actions { max-width: 100%; flex-wrap: wrap; }
+.ledger-actions { display: flex; gap: var(--space-2); align-items: center; }
+.ledger-actions select { max-width: 100%; }
 
 /* Filtros toggle — echoes .btn-secondary; tinted when panel is open */
 .tx-filters-btn {
@@ -555,17 +575,16 @@
 }
 
 .tx-total-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--text-sm);
+  font-weight: 550;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
 .tx-total-value {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: var(--text-xl);
+  font-weight: 620;
+  letter-spacing: -.035em;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -580,17 +599,26 @@
 
 /* ── Responsive — mobile ──────────────────────────────────────── */
 @media (max-width: 480px) {
-  .tx-page { padding: 12px; gap: 12px; }
-  .tx-toolbar { flex-wrap: wrap; }
-  .tx-search { flex: 1 1 100%; }
-  .tx-filters-btn { width: 100%; justify-content: center; }
+  .tx-page { padding: var(--space-4); gap: var(--space-3); }
+  .ledger-page { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .ledger-page > * { grid-column: 1 / -1; }
+  .ledger-page .tx-toolbar { display: contents; }
+  .ledger-page .tx-page-header { grid-column: 1; grid-row: 1; gap: var(--space-1); }
+  .ledger-page .tx-page-title { font-size: var(--text-xl); }
+  .tx-search { grid-column: 1 / -1; }
+  .tx-search input { padding-left: var(--space-8); }
+  .tx-page-header .period-caption { font-size: var(--text-xs); }
+  .tx-filters-btn { grid-row: 1; grid-column: 2; padding-inline: var(--space-2); color: var(--primary); }
   .tx-filter-panel {
     grid-template-columns: 1fr;
     padding: 12px;
     gap: 12px;
   }
-  .tx-total { flex: 1 1 calc(50% - 6px); padding: 10px 14px; }
-  .tx-total-value { font-size: 18px; }
+  .tx-total { flex: 1 1 110px; padding: var(--space-3); min-width: max-content; }
+  .tx-total-value { font-size: var(--text-lg); }
+  .ledger-totals { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); gap: var(--space-3); padding: var(--space-3); }
+  .ledger-totals .tx-total { flex: 1 1 auto; padding: 0; box-shadow: none; border: 0; }
+  .ledger-totals .tx-total:first-child { flex-basis: 100%; flex-direction: row; justify-content: space-between; align-items: center; }
   .tx-page-title { font-size: 18px; }
 }
 

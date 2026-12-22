@@ -1,296 +1,136 @@
-import { useState, useRef, useMemo } from 'react'
-import { useNavigate } from 'react-router'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import type { GlobalFilters, ImportResult } from '../api/types'
-import { queryKeys, useAccounts, useByAccount, useByCategory, useCategories, useOverview, useTags } from '../api/queries'
+import type { SummaryParams } from '../api/types'
+import {
+  firstLedgerPage, useAccounts, useByAccount, useByCategory, useByMerchant, useCategories, useOverview, useTags, useTransactions,
+} from '../api/queries'
 import { errorMessage } from '../api/errors'
+import FinanceNav, { financeLink } from '../components/FinanceNav'
 import GlobalFilterBar from '../components/GlobalFilterBar'
+import ImportLauncher from '../components/ImportLauncher'
 import KpiCards from '../components/KpiCards'
-import SpendingByCategory from '../components/SpendingByCategory'
-import TopMerchants from '../components/TopMerchants'
+import Money from '../components/Money'
+import QueryFailure from '../components/QueryFailure'
 import SpendingHeatmap from '../components/SpendingHeatmap'
-import ImportModal from '../components/ImportModal'
-import ImportLauncher, { type ImportLauncherHandle } from '../components/ImportLauncher'
+import SpendingRanking from '../components/SpendingRanking'
 import TransactionsTable from '../components/TransactionsTable'
-import { Private } from '../components/Money'
-import { useT, categoryLabel, formatDate } from '../i18n'
-import { defaultRange } from '../utils'
-import { serializeFilters, useUrlFilters } from '../hooks/useUrlFilters'
-import { IconClose, IconChevronRight } from '../components/icons'
-import { IS_DEMO } from '../demo/config'
-import { useToast } from '../contexts/ToastContext'
+import { IconArrowRight } from '../components/icons'
+import { useUrlFilters } from '../hooks/useUrlFilters'
+import { categoryLabel, useT } from '../i18n'
+import { defaultRange, type DateRange } from '../utils'
 
 export default function FinancesOverviewPage() {
-  const { t, lang, formatCurrency } = useT()
-  const showToast = useToast()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const { t, lang } = useT()
+  const client = useQueryClient()
   const { filters, setFilters, defaults } = useUrlFilters(defaultRange)
-
-  function openTransactions() {
-    // A single heatmap day becomes a one-day range, so the date pickers there show it.
-    const target = filters.day ? { ...filters, from: filters.day, to: filters.day, day: undefined } : filters
-    const search = serializeFilters(target, { from: '', to: '' }).toString()
-    navigate(search ? `/transactions?${search}` : '/transactions')
+  const [beforeZoom, setBeforeZoom] = useState<DateRange | null>(null)
+  const accounts = useAccounts().data ?? []
+  const categories = useCategories().data ?? []
+  const tags = useTags().data ?? []
+  const balances = useByAccount()
+  const dynamicEs = Object.fromEntries(categories.filter(c => c.name_es).map(c => [c.name, c.name_es!]))
+  const { from, to, merchant, category_id, day } = filters
+  const shared: SummaryParams = {
+    from: from || undefined, to: to || undefined, account_id: filters.account_id, day,
+    tags: filters.tags.length ? filters.tags : undefined, flow: filters.flow,
   }
+  const params = { ...shared, merchant, category_id }
+  const overview = useOverview(params)
+  const ledger = useTransactions(firstLedgerPage(filters))
+  const ledgerLabel = ledger.data && !ledger.isPlaceholderData ? t.transactionsForPeriod(ledger.data.total) : t.btnViewTransactions
+  const last = !ledger.isPlaceholderData && ledger.data?.items[0]
+  const currency = overview.data?.currency ?? accounts.find(a => a.id === filters.account_id)?.currency
+  // Each ranking retains its peers while filtering the other views.
+  const byCategory = useByCategory({ ...shared, merchant })
+  const byMerchant = useByMerchant({ ...shared, category_id })
+  const merchantBase = useOverview({ ...shared, category_id }, { enabled: !!merchant })
+  const categoryBase = useOverview({ ...shared, merchant }, { enabled: category_id != null })
+  const transactionUrl = financeLink('/transactions', filters)
+  const selected = category_id != null || merchant || day || beforeZoom
 
-  const accountsQuery = useAccounts()
-  const categoriesQuery = useCategories()
-  const tagsQuery = useTags()
-  // Stable empty arrays: `?? []` creates a new instance on every render and
-  // would force everything depending on them to recompute.
-  const EMPTY: never[] = useMemo(() => [], [])
-  const accounts = accountsQuery.data ?? EMPTY
-  const categories = categoriesQuery.data ?? EMPTY
-  const allTags = tagsQuery.data ?? EMPTY
-
-  const [importFiles, setImportFiles] = useState<File[] | null>(null)
-  const launcherRef = useRef<ImportLauncherHandle>(null)
-  const [preZoomFilters, setPreZoomFilters] = useState<GlobalFilters | null>(null)
-
-  function handleImportSuccess(result: ImportResult) {
-    setImportFiles(null)
-    showToast(t.toastSuccess(result.num_inserted, result.num_duplicates))
-    // Importing changes transactions, so everything derived is stale.
-    void queryClient.invalidateQueries()
+  function restorePeriod() {
+    if (!beforeZoom) return
+    setFilters(f => ({ ...f, ...beforeZoom }))
+    setBeforeZoom(null)
   }
-
-  function handleSelectPeriod(from: string, to: string) {
-    setPreZoomFilters(filters)
-    setFilters(f => ({ ...f, from, to, day: undefined }))
-  }
-
-  function handleResetPeriod() {
-    if (preZoomFilters) {
-      setFilters(preZoomFilters)
-      setPreZoomFilters(null)
-    }
-  }
-
-  // Computed label map for category names (ES translations)
-  const dynamicEs = useMemo(
-    () => Object.fromEntries(categories.filter(c => c.name_es).map(c => [c.name, c.name_es!])),
-    [categories],
-  )
-
-  // Clears only chart-driven drill-downs; preserves GlobalFilterBar's period/account/tags
-  function handleClearDrillDowns() {
-    if (preZoomFilters) {
-      setFilters(f => ({
-        ...f,
-        from: preZoomFilters.from,
-        to:   preZoomFilters.to,
-        category_id: undefined,
-        merchant:    undefined,
-        day:         undefined,
-      }))
-      setPreZoomFilters(null)
-    } else {
-      setFilters(f => ({ ...f, category_id: undefined, merchant: undefined, day: undefined }))
-    }
-  }
-
-  const historicNetQuery = useByAccount()
-  const historicNet = historicNetQuery.data
-    ? historicNetQuery.data.reduce((s, r) => s + r.net, 0)
-    : null
-
-  // Params form part of the cache key, so a slow response from a previous filter
-  // can no longer overwrite the result for the active one.
-  const summaryParams = useMemo(() => ({
-    from:        filters.from || undefined,
-    to:          filters.to   || undefined,
-    account_id:  filters.account_id,
-    category_id: filters.category_id,
-    tags:        filters.tags.length > 0 ? filters.tags : undefined,
-    flow:        filters.flow,
-    merchant:    filters.merchant || undefined,
-    day:         filters.day || undefined,
-  }), [filters])
-
-  // by-category intentionally ignores category_id: selecting a category would
-  // collapse the chart to a single segment and make comparison useless.
-  const categoryParams = useMemo(() => {
-    const { category_id: _ignored, ...rest } = summaryParams
-    return rest
-  }, [summaryParams])
-
-  const overviewQuery = useOverview(summaryParams)
-  const byCategoryQuery = useByCategory(categoryParams)
 
   return (
-    <>
-      <main className="dashboard">
-        <h1 className="sr-only">{t.navFinances}</h1>
-        <div className="dashboard-header">
-          <GlobalFilterBar
-            filters={filters}
-            defaults={defaults}
-            accounts={accounts}
-            categories={categories}
-            tags={allTags}
-            onChange={f => { setFilters(f); setPreZoomFilters(null) }}
-            onClear={() => { setFilters({ ...defaults, tags: [] }); setPreZoomFilters(null) }}
-          />
-          <KpiCards
-            overview={overviewQuery.data ?? null}
-            loading={overviewQuery.isPending}
-            error={overviewQuery.error ? errorMessage(overviewQuery.error, t) : null}
-            compact
-          />
-          <div className="dashboard-header-actions">
-            <div className="finances-historic-net-kpi">
-              <div className="finances-historic-net-kpi__label">{t.dashboardAccountsNet}</div>
-              <div className={`finances-historic-net-kpi__value${historicNet !== null ? historicNet >= 0 ? ' inv-kpi-card__value--pos' : ' inv-kpi-card__value--neg' : ''}`}>
-                {historicNet === null ? '—' : <Private>{formatCurrency(historicNet)}</Private>}
-              </div>
-            </div>
-            <button
-              className="btn-secondary"
-              onClick={openTransactions}
-            >
-              {t.btnViewTransactions} <IconChevronRight size={14} />
-            </button>
-            {/* Statement import runs LLM extraction server-side — not available
-                in the static demo. */}
-            {!IS_DEMO && (
-              <button
-                className="btn-primary"
-                onClick={() => launcherRef.current?.open()}
-              >
-                {t.btnImport}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="charts-row-category">
-          <SpendingByCategory
-            data={byCategoryQuery.data ?? []}
-            categories={categories}
-            loading={byCategoryQuery.isPending}
-            error={byCategoryQuery.error ? errorMessage(byCategoryQuery.error, t) : null}
-            selectedCategoryId={filters.category_id}
-            onCategoryClick={(id) => setFilters(f => ({ ...f, category_id: f.category_id === id ? undefined : id }))}
-          />
-          <TopMerchants
-            globalFilters={filters}
-            selectedMerchant={filters.merchant}
-            onMerchantClick={m => setFilters(f => ({ ...f, merchant: f.merchant === m ? undefined : m }))}
-            periodTotalExpense={overviewQuery.data?.total_expense ?? null}
-          />
-        </div>
-
-        {/* Full-width: spending heatmap */}
-        <div className="charts-row-full">
-          <SpendingHeatmap
-            globalFilters={filters}
-            onSelectPeriod={handleSelectPeriod}
-            onResetPeriod={preZoomFilters ? handleResetPeriod : undefined}
-          />
-        </div>
-
-        {/* Active drill-down filter chips */}
-        {(filters.category_id || filters.merchant || filters.day || preZoomFilters) && (
-          <div className="charts-row-full">
-            <div className="drill-down-chips">
-              <span className="drill-down-label">{t.drillDownActiveFilters}:</span>
-
-              {filters.category_id !== undefined && (() => {
-                const cat = categories.find(c => c.id === filters.category_id)
-                const label = `${t.tableColCategory}: ${cat ? categoryLabel(cat.name, lang, dynamicEs) : filters.category_id}`
-                return (
-                  <span className="filter-chip">
-                    {label}
-                    <button
-                      type="button"
-                      className="filter-chip-remove"
-                      onClick={() => setFilters(f => ({ ...f, category_id: undefined }))}
-                      aria-label={t.tagChipRemoveNamed(label)}
-                    ><IconClose size={13} /></button>
-                  </span>
-                )
-              })()}
-
-              {filters.merchant && (
-                <span className="filter-chip">
-                  {t.colMerchant}: {filters.merchant}
-                  <button
-                    type="button"
-                    className="filter-chip-remove"
-                    onClick={() => setFilters(f => ({ ...f, merchant: undefined }))}
-                    aria-label={t.tagChipRemoveNamed(`${t.colMerchant}: ${filters.merchant}`)}
-                  ><IconClose size={13} /></button>
-                </span>
-              )}
-
-              {preZoomFilters && (() => {
-                const label = filters.from === filters.to
-                  ? `${t.filterChipDay}: ${formatDate(filters.from || '', lang)}`
-                  : `${formatDate(filters.from || '', lang)} – ${formatDate(filters.to || '', lang)}`
-                return (
-                  <span className="filter-chip">
-                    {label}
-                    <button
-                      type="button"
-                      className="filter-chip-remove"
-                      onClick={handleResetPeriod}
-                      aria-label={t.tagChipRemoveNamed(label)}
-                    ><IconClose size={13} /></button>
-                  </span>
-                )
-              })()}
-
-              {filters.day && !preZoomFilters && (
-                <span className="filter-chip">
-                  {t.filterChipDay}: {formatDate(filters.day, lang)}
-                  <button
-                    type="button"
-                    className="filter-chip-remove"
-                    onClick={() => setFilters(f => ({ ...f, day: undefined }))}
-                    aria-label={t.tagChipRemoveNamed(`${t.filterChipDay}: ${formatDate(filters.day, lang)}`)}
-                  ><IconClose size={13} /></button>
-                </span>
-              )}
-
-              <button
-                type="button"
-                className="btn-clear-filters"
-                onClick={handleClearDrillDowns}
-              >{t.drillDownClearAll}</button>
-            </div>
-          </div>
-        )}
-
-        {/* Full-width: drill-down transactions table */}
-        <div className="charts-row-full">
-          <TransactionsTable
-            globalFilters={filters}
-            categories={categories}
-            allTags={allTags}
-            merchant={filters.merchant}
-            hideInternalFilters
-            onEditSuccess={() => void queryClient.invalidateQueries({
-              // The table has already patched the edited row; refetching it could drop that row from under the cursor.
-              predicate: query => query.queryKey[0] !== queryKeys.transactionsAll[0],
-            })}
-          />
-        </div>
-      </main>
-
-      <ImportLauncher ref={launcherRef} onFiles={files => setImportFiles(files)} />
-
-      {importFiles && (
-        <ImportModal
-          accounts={accounts}
-          categories={categories}
-          allTags={allTags}
-          initialFiles={importFiles}
-          onClose={() => setImportFiles(null)}
-          onSuccess={handleImportSuccess}
+    <main className="dashboard finances-page">
+      <div className="page-heading">
+        <h1>{t.navFinances}</h1>
+        <ImportLauncher />
+      </div>
+      <FinanceNav filters={filters} />
+      <GlobalFilterBar
+        filters={filters} defaults={defaults} accounts={accounts} categories={categories} tags={tags}
+        onChange={next => {
+          if (next.from !== from || next.to !== to) setBeforeZoom(null)
+          setFilters(next)
+        }}
+        onClear={() => { setFilters({ ...defaults, tags: [] }); setBeforeZoom(null) }}
+      />
+      {overview.error ? (
+        <QueryFailure message={t.statementSummaryError} retry={overview.refetch} />
+      ) : overview.isPending ? <div className="skeleton summary-loading" role="status">{t.loading}</div> : (
+        <KpiCards
+          overview={overview.data}
+          params={params}
+          action={<Link to={transactionUrl} className="card-link">{ledgerLabel} <IconArrowRight size={15} /></Link>}
         />
       )}
-
-    </>
+      {selected && (
+        <button type="button" className="btn-clear-filters" onClick={() => {
+          setFilters(f => ({ ...f, ...beforeZoom, category_id: undefined, merchant: undefined, day: undefined }))
+          setBeforeZoom(null)
+        }}>{t.drillDownClearAll}</button>
+      )}
+      <div className="charts-row-category">
+        <SpendingRanking title={t.chartByCategory} currency={currency} loading={byCategory.isPending} retry={byCategory.refetch}
+          periodExpense={(category_id == null ? overview : categoryBase).data?.total_expense}
+          error={byCategory.error ? errorMessage(byCategory.error, t) : null}
+          rows={(byCategory.data ?? []).map(item => ({
+            id: item.category_id, name: categoryLabel(item.category, lang, dynamicEs), amount: item.amount,
+            selected: category_id === item.category_id,
+            toggle: () => setFilters(f => ({ ...f, category_id: f.category_id === item.category_id ? undefined : item.category_id })),
+          }))} />
+        <Link to={transactionUrl} className="btn-primary mobile-ledger-link">{ledgerLabel} <IconArrowRight size={16} /></Link>
+        {last && (
+          <Link to={transactionUrl} className="card mobile-latest">
+            <strong>{t.lastTransaction}</strong>
+            <span>{last.merchant || last.description}</span>
+            <Money value={last.amount} currency={last.currency} signed className={last.amount < 0 ? 'expense' : 'income'} />
+          </Link>
+        )}
+        <SpendingRanking merchants title={t.topMerchantsTitle} currency={currency} loading={byMerchant.isPending} retry={byMerchant.refetch}
+          periodExpense={(merchant ? merchantBase : overview).data?.total_expense}
+          error={byMerchant.error ? errorMessage(byMerchant.error, t) : null}
+          rows={(byMerchant.data ?? []).slice(0, 8).map(item => ({
+            id: item.merchant, name: item.merchant, amount: item.amount,
+            selected: merchant === item.merchant,
+            toggle: () => setFilters(f => ({ ...f, merchant: f.merchant === item.merchant ? undefined : item.merchant })),
+          }))} />
+      </div>
+      <SpendingHeatmap
+        globalFilters={filters}
+        currency={currency}
+        onSelectPeriod={(start, end) => {
+          setBeforeZoom({ from, to })
+          setFilters(f => ({ ...f, from: start, to: end, day: undefined }))
+        }}
+        onResetPeriod={beforeZoom ? restorePeriod : undefined}
+      />
+      <TransactionsTable
+        globalFilters={filters} accounts={accounts} categories={categories} allTags={tags}
+        hideInternalFilters
+        headerAction={<Link className="card-link" to={transactionUrl}>{t.btnViewTransactions} <IconArrowRight size={15} /></Link>}
+        onEditSuccess={() => void client.invalidateQueries({ queryKey: ['summary'] })}
+      />
+      <div className="history-reference">
+        {t.dashboardAllAccounts}
+        {balances.error ? <QueryFailure message={errorMessage(balances.error, t)} retry={balances.refetch} />
+          : <Money value={balances.data?.reduce((sum, account) => sum + account.net, 0)} />}
+      </div>
+    </main>
   )
 }

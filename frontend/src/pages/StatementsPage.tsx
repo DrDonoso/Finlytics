@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import type { GlobalFilters, ImportResult, SummaryParams } from '../api/types'
+import type { GlobalFilters, SummaryParams } from '../api/types'
 import { deleteStatementMonth, downloadStatementOriginal } from '../api/client'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -12,12 +12,13 @@ import { errorMessage } from '../api/errors'
 import { useToast } from '../contexts/ToastContext'
 import { langLocale, useT } from '../i18n'
 import type { Lang } from '../i18n'
-import { IconAlert, IconDownload, IconFileText, TrendArrow } from '../components/icons'
+import { IconDownload, IconFileText, TrendArrow } from '../components/icons'
 import TransactionsTable from '../components/TransactionsTable'
 import CategoryMovers from '../components/CategoryMovers'
-import StatementsDeleteModal from '../components/StatementsDeleteModal'
-import ImportModal from '../components/ImportModal'
-import ImportLauncher, { type ImportLauncherHandle } from '../components/ImportLauncher'
+import ConfirmDialog from '../components/ConfirmDialog'
+import QueryFailure from '../components/QueryFailure'
+import FinanceNav from '../components/FinanceNav'
+import ImportLauncher from '../components/ImportLauncher'
 import MonthPicker from '../components/MonthPicker'
 import { previousCalendarMonth, computeDelta, type DeltaResult } from '../utils/comparison'
 
@@ -76,7 +77,8 @@ export default function StatementsPage() {
   const [selAccountId, setSelAccountId] = useState<number | undefined>(undefined)
 
   // Reference data for TransactionsTable / ImportModal
-  const accounts   = useAccounts().data   ?? EMPTY
+  const accountsQuery = useAccounts()
+  const accounts = accountsQuery.data ?? EMPTY
   const categories = useCategories().data ?? EMPTY
   const allTags    = useTags().data       ?? EMPTY
 
@@ -87,10 +89,12 @@ export default function StatementsPage() {
   const monthsError = monthsQuery.error ? errorMessage(monthsQuery.error, t) : null
 
   // Modal / UX state
-  const [showDelete, setShowDelete] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    year: number; month: number; monthLabel: string; accountId?: number; accountName: string; count: number
+  } | null>(null)
+  const [deleteError, setDeleteError] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
   const [deleting,   setDeleting]   = useState(false)
-  const [importFiles, setImportFiles] = useState<File[] | null>(null)
-  const launcherRef = useRef<ImportLauncherHandle>(null)
 
   // Originals dropdown UI state
   const [originalsDropdownOpen, setOriginalsDropdownOpen] = useState(false)
@@ -139,7 +143,7 @@ export default function StatementsPage() {
   const prevOverviewQuery = useOverview(prevParams,  { enabled: summaryEnabled && Boolean(prevParams) })
   const overview        = overviewQuery.data ?? null
   const overviewLoading = overviewQuery.isPending
-  const prevOverview    = prevOverviewQuery.data ?? null
+  const prevOverview    = prevOverviewQuery.data?.num_transactions && !prevOverviewQuery.error ? prevOverviewQuery.data : null
 
   const selByCatQuery  = useByCategory(monthParams, { enabled: summaryEnabled })
   const prevByCatQuery = useByCategory(prevParams,  { enabled: summaryEnabled && Boolean(prevParams) })
@@ -147,7 +151,7 @@ export default function StatementsPage() {
   const prevByCat        = prevByCatQuery.data  ?? EMPTY
   const selByCatLoading  = selByCatQuery.isPending
   const prevByCatLoading = prevByCatQuery.isPending
-  const byCatError       = selByCatQuery.error ? errorMessage(selByCatQuery.error, t) : null
+  const byCatError = selByCatQuery.error || prevByCatQuery.error ? errorMessage(selByCatQuery.error ?? prevByCatQuery.error, t) : null
 
   // Original PDFs available for the selected month
   const originalsQuery = useStatementOriginals(selY, selM, selAccountId, { enabled: Boolean(selY && selM) })
@@ -197,43 +201,53 @@ export default function StatementsPage() {
 
   const isEmpty  = !monthsLoading && !currentMonthHasData
   const hasData  = currentMonthHasData
-  const count    = overview?.num_transactions ?? months.find(s => s.year === selY && s.month === selM)?.count ?? 0
+  // The delete endpoint also removes opening balances, which the overview excludes.
+  const count = months.find(s => s.year === selY && s.month === selM)?.count
+  const accountName = selAccountId == null ? t.filterAllAccounts : accounts.find(a => a.id === selAccountId)?.name
 
   // After delete or import: refresh months, summaries, originals and the table.
   function refreshMonthData() {
     queryClient.invalidateQueries({ queryKey: ['statements'] })
     queryClient.invalidateQueries({ queryKey: ['summary'] })
     queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+    queryClient.invalidateQueries({ queryKey: queryKeys.accounts })
+    queryClient.invalidateQueries({ queryKey: queryKeys.mortgages })
   }
 
   // ── Delete handler ──────────────────────────────────────────────────────────
   async function handleDeleteConfirm() {
+    if (!deleteTarget || deleting) return
+    const { year, month, accountId } = deleteTarget
     setDeleting(true)
+    setDeleteError(false)
     try {
-      await deleteStatementMonth(selY, selM, selAccountId)
-      setShowDelete(false)
-      showToast(t.stmtsDeleteOk)
+      const result = await deleteStatementMonth(year, month, accountId)
+      setDeleteTarget(null)
+      showToast(`${t.stmtsDeleteOk} · ${result.deleted}`)
       refreshMonthData()
     } catch {
-      // keep modal open; future: could surface error inline
+      setDeleteError(true)
+      refreshMonthData()
     } finally {
       setDeleting(false)
     }
   }
 
-  // ── Import handler ──────────────────────────────────────────────────────────
-  function handleImportSuccess(result: ImportResult) {
-    setImportFiles(null)
-    showToast(t.toastSuccess(result.num_inserted, result.num_duplicates))
-    refreshMonthData()
-    void queryClient.invalidateQueries({ queryKey: queryKeys.importSummaries })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.assistantUsage })
+  async function download(original: typeof originals[number]) {
+    setOriginalsDropdownOpen(false)
+    setDownloadError(null)
+    try {
+      await downloadStatementOriginal(original.import_run_id, original.source_filename)
+    } catch {
+      setDownloadError(selection)
+    }
   }
 
   // ── Early return: loading ───────────────────────────────────────────────────
   if (monthsLoading) {
     return (
       <main className="tx-page">
+        <h1 className="tx-page-title">{t.navStatements}</h1>
         <div className="spinner-wrap"><div className="spinner" /></div>
       </main>
     )
@@ -243,10 +257,8 @@ export default function StatementsPage() {
   if (monthsError) {
     return (
       <main className="tx-page">
-        <div className="state-box error">
-          <IconAlert size={18} />
-          <span>{t.kpiErrorLoading}{monthsError}</span>
-        </div>
+        <h1 className="tx-page-title">{t.navStatements}</h1>
+        <QueryFailure message={`${t.kpiErrorLoading}${monthsError}`} retry={monthsQuery.refetch} />
       </main>
     )
   }
@@ -266,7 +278,9 @@ export default function StatementsPage() {
       }}
     >
       {/* ── Account selector + Import button ──────────────────── */}
-      <h1 className="sr-only">{t.navStatements}</h1>
+      <h1 className="tx-page-title">{t.navStatements}</h1>
+      <FinanceNav filters={globalFilters} />
+      {accountsQuery.error && <QueryFailure message={errorMessage(accountsQuery.error, t)} retry={accountsQuery.refetch} />}
       <div className="stmts-account-bar">
         {accounts.length > 1 && (
           <>
@@ -281,13 +295,7 @@ export default function StatementsPage() {
             </select>
           </>
         )}
-        <button
-          type="button"
-          className="btn-primary stmts-header-import"
-          onClick={() => launcherRef.current?.open()}
-        >
-          {t.stmtsImportBtn}
-        </button>
+        <ImportLauncher />
       </div>
 
       {/* ── Month nav bar ─────────────────────────────────────── */}
@@ -339,6 +347,9 @@ export default function StatementsPage() {
       )}
 
       {/* ── Month summary header — loaded ─────────────────────── */}
+      {hasData && overviewQuery.error && <QueryFailure message={t.statementSummaryError} retry={overviewQuery.refetch} />}
+      {originalsQuery.error && <QueryFailure message={t.statementsDownloadError} retry={originalsQuery.refetch} />}
+      {downloadError === selection && <p role="alert" className="import-error">{t.statementsDownloadError}</p>}
       {hasData && !overviewLoading && overview && (
         <div className="month-header">
         <div className="tx-totals">
@@ -349,17 +360,17 @@ export default function StatementsPage() {
           </div>
           <div className="tx-total tx-total--income">
             <span className="tx-total-label">{t.kpiTotalIncome}</span>
-            <span className="tx-total-value private">+{formatCurrency(overview.total_income)}</span>
+            <span className="tx-total-value private">+{formatCurrency(overview.total_income, overview.currency)}</span>
             <TxDeltaBadge delta={computeDelta(overview.total_income, prevOverview?.total_income)} />
           </div>
           <div className="tx-total tx-total--expense">
             <span className="tx-total-label">{t.kpiTotalExpense}</span>
-            <span className="tx-total-value private">−{formatCurrency(overview.total_expense)}</span>
+            <span className="tx-total-value private">−{formatCurrency(overview.total_expense, overview.currency)}</span>
             <TxDeltaBadge delta={computeDelta(overview.total_expense, prevOverview?.total_expense)} invert />
           </div>
           <div className={`tx-total tx-total--${overview.net >= 0 ? 'income' : 'expense'}`}>
             <span className="tx-total-label">{t.kpiNet}</span>
-            <span className="tx-total-value private">{formatCurrency(overview.net)}</span>
+            <span className="tx-total-value private">{formatCurrency(overview.net, overview.currency)}</span>
             <TxDeltaBadge delta={computeDelta(overview.net, prevOverview?.net)} />
           </div>
         </div>
@@ -371,7 +382,7 @@ export default function StatementsPage() {
               title={t.stmtsDownloadOriginal}
               onClick={() => {
                 if (originals.length === 1) {
-                  downloadStatementOriginal(originals[0].import_run_id, originals[0].source_filename).catch(() => {})
+                  void download(originals[0])
                 } else {
                   setOriginalsDropdownOpen(v => !v)
                 }
@@ -387,10 +398,7 @@ export default function StatementsPage() {
                     type="button"
                     className="originals-dropdown-item"
                     role="menuitem"
-                    onClick={() => {
-                      setOriginalsDropdownOpen(false)
-                      downloadStatementOriginal(o.import_run_id, o.source_filename).catch(() => {})
-                    }}
+                    onClick={() => void download(o)}
                   >
                     <span className="originals-dropdown-item-filename"><IconFileText size={14} /> {o.source_filename}</span>
                     <span className="originals-dropdown-item-account">{o.account_name}</span>
@@ -409,13 +417,7 @@ export default function StatementsPage() {
           <IconFileText size={18} />
           <strong style={{ fontSize: 16 }}>{t.stmtsEmptyTitle(monthLabel)}</strong>
           <span>{t.stmtsEmptyHint}</span>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => launcherRef.current?.open()}
-          >
-            {t.stmtsImportBtn}
-          </button>
+          <ImportLauncher />
         </div>
       )}
 
@@ -424,6 +426,7 @@ export default function StatementsPage() {
         <div className="charts-row-full stmts-movers-wrap">
           <CategoryMovers
             current={selByCat}
+            currency={overview?.currency}
             previous={prevByCat}
             categories={categories}
             loading={selByCatLoading}
@@ -437,6 +440,7 @@ export default function StatementsPage() {
       {hasData && (
         <TransactionsTable
           globalFilters={globalFilters}
+          accounts={accounts}
           categories={categories}
           allTags={allTags}
           pageSize={25}
@@ -450,7 +454,12 @@ export default function StatementsPage() {
             <button
               type="button"
               className="btn-icon-trash"
-              onClick={() => setShowDelete(true)}
+              disabled={!accountName || !count || monthsQuery.isFetching || accountsQuery.isError}
+              onClick={() => {
+                if (!accountName || !count) return
+                setDeleteError(false)
+                setDeleteTarget({ year: selY, month: selM, monthLabel, accountId: selAccountId, accountName, count })
+              }}
               aria-label={t.stmtsDeleteMonth}
               title={t.stmtsDeleteMonth}
             >
@@ -466,28 +475,20 @@ export default function StatementsPage() {
       )}
 
       {/* ── Delete modal ──────────────────────────────────────── */}
-      {showDelete && (
-        <StatementsDeleteModal
-          monthLabel={monthLabel}
-          count={count}
-          deleting={deleting}
+      {deleteTarget && (
+        <ConfirmDialog
+          title={t.stmtsDeleteTitle(deleteTarget.monthLabel)}
+          action={t.statementsDeleteCount(deleteTarget.count)}
+          pending={deleting}
+          destructive
+          error={deleteError ? t.statementsDeleteError : null}
+          confirmDisabled={deleteError}
           onConfirm={handleDeleteConfirm}
-          onCancel={() => { if (!deleting) setShowDelete(false) }}
-        />
-      )}
-
-      {/* ── Import launcher (hidden file input) + modal ───────────────────── */}
-      <ImportLauncher ref={launcherRef} onFiles={files => setImportFiles(files)} />
-
-      {importFiles && (
-        <ImportModal
-          accounts={accounts}
-          categories={categories}
-          allTags={allTags}
-          initialFiles={importFiles}
-          onClose={() => setImportFiles(null)}
-          onSuccess={handleImportSuccess}
-        />
+          onCancel={() => setDeleteTarget(null)}
+        >
+          <strong>{t.filterAccount}: {deleteTarget.accountName}</strong>
+          <p>{t.stmtsDeleteBody(deleteTarget.count, deleteTarget.monthLabel)}</p>
+        </ConfirmDialog>
       )}
 
     </main>

@@ -18,19 +18,10 @@
  * never answer in a different language to the UI rendering it.
  */
 
-import { currentLang, langLocale } from '../i18n'
+import { categoryLabel, currentLang, formatCurrency as money, formatPercent } from '../i18n'
 import type { Lang } from '../i18n'
 import { isoDate } from '../utils/dates'
 import * as store from './store'
-
-/** Format an amount using the active language's locale. */
-function money(value: number, lang: Lang): string {
-  return new Intl.NumberFormat(langLocale(lang), {
-    style: 'currency',
-    currency: 'EUR',
-    maximumFractionDigits: 0,
-  }).format(value)
-}
 
 /** Pick one of two strings by language. */
 function pick(lang: Lang, es: string, en: string): string {
@@ -59,11 +50,15 @@ export interface DemoAnswer {
   /** Tool activity chips, replayed before the text so the flow looks real.
    *  Only `name` matters for display — the panel translates it, and `label` is
    *  just the fallback for a tool the frontend does not recognise. */
-  tools: { name: string; label: string }[]
+  tools: { name: string; label: string; arguments?: string }[]
   text: string
 }
 
 // ── Answer builders ──────────────────────────────────────────────────────────
+
+function periodArguments(range: { from: string; to: string }) {
+  return JSON.stringify({ from_date: range.from, to_date: range.to })
+}
 
 function spendingLastMonth(lang: Lang): DemoAnswer {
   const range = monthRange(1)
@@ -72,12 +67,15 @@ function spendingLastMonth(lang: Lang): DemoAnswer {
 
   const lines = categories.map(c => pick(
     lang,
-    `- ${c.category}: **${money(c.amount, lang)}** (${c.count} movimientos)`,
-    `- ${c.category}: **${money(c.amount, lang)}** (${c.count} transactions)`,
+    `- ${categoryLabel(c.category, lang)}: **${money(c.amount, lang)}** (${c.count} ${c.count === 1 ? 'movimiento' : 'movimientos'})`,
+    `- ${c.category}: **${money(c.amount, lang)}** (${c.count} ${c.count === 1 ? 'transaction' : 'transactions'})`,
   ))
 
   return {
-    tools: [{ name: 'get_spending_summary', label: 'Calculating totals' }],
+    tools: [
+      { name: 'get_spending_summary', label: 'Calculating totals', arguments: periodArguments(range) },
+      { name: 'get_spending_by_category', label: 'Breaking down by category', arguments: periodArguments(range) },
+    ],
     text: pick(
       lang,
       `El mes pasado gastaste **${money(summary.total_expense, lang)}** frente a `
@@ -96,11 +94,11 @@ function biggestCategory(lang: Lang): DemoAnswer {
   const range = monthRange(1)
   const categories = store.byCategory({ from: range.from, to: range.to })
   const top = categories[0]
-  const total = categories.reduce((sum, c) => sum + c.amount, 0)
+  const total = store.overview(range).total_expense
 
   if (!top) {
     return {
-      tools: [{ name: 'get_spending_by_category', label: 'Breaking down by category' }],
+      tools: [{ name: 'get_spending_by_category', label: 'Breaking down by category', arguments: periodArguments(range) }],
       text: pick(
         lang,
         'No hay movimientos en ese periodo.',
@@ -109,19 +107,22 @@ function biggestCategory(lang: Lang): DemoAnswer {
     }
   }
 
-  const share = total > 0 ? Math.round((top.amount / total) * 100) : 0
-  const rest = categories.slice(1, 3).map(c => `${c.category} (${money(c.amount, lang)})`)
+  const share = formatPercent(top.amount / total, lang, { unit: 'fraction' })
+  const rest = categories.slice(1, 3).map(c => `${categoryLabel(c.category, lang)} (${money(c.amount, lang)})`)
 
   return {
-    tools: [{ name: 'get_spending_by_category', label: 'Breaking down by category' }],
+    tools: [
+      { name: 'get_spending_by_category', label: 'Breaking down by category', arguments: periodArguments(range) },
+      { name: 'get_spending_summary', label: 'Calculating totals', arguments: periodArguments(range) },
+    ],
     text: pick(
       lang,
-      `**${top.category}** es tu mayor partida: **${money(top.amount, lang)}** el mes `
-        + `pasado, un **${share} %** de todo lo que gastaste, repartido en `
-        + `${top.count} movimientos.\n\nLe siguen ${rest.join(' y ')}.`,
+      `**${categoryLabel(top.category, lang)}** es tu mayor partida: **${money(top.amount, lang)}** el mes `
+        + `pasado, un **${share}** de todo lo que gastaste, en `
+        + `${top.count} ${top.count === 1 ? 'movimiento' : 'movimientos'}.\n\nLe siguen ${rest.join(' y ')}.`,
       `**${top.category}** is your largest area: **${money(top.amount, lang)}** last `
-        + `month, **${share}%** of everything you spent, across ${top.count} `
-        + `transactions.\n\nNext come ${rest.join(' and ')}.`,
+        + `month, **${share}** of everything you spent, across ${top.count} `
+        + `${top.count === 1 ? 'transaction' : 'transactions'}.\n\nNext come ${rest.join(' and ')}.`,
     ),
   }
 }
@@ -140,10 +141,12 @@ function compareQuarters(lang: Lang): DemoAnswer {
     .slice(0, 3)
 
   const lines = movers.map(m =>
-    `- ${m.category}: ${m.delta >= 0 ? '+' : '−'}${money(Math.abs(m.delta), lang)}`)
+    `- ${categoryLabel(m.category, lang)}: ${m.delta >= 0 ? '+' : '−'}${money(Math.abs(m.delta), lang)}`)
 
   return {
-    tools: [{ name: 'compare_periods', label: 'Comparing periods' }],
+    tools: [{ name: 'compare_periods', label: 'Comparing periods', arguments: JSON.stringify({
+      period_a_from: previous.from, period_a_to: previous.to, period_b_from: current.from, period_b_to: current.to,
+    }) }],
     text: pick(
       lang,
       `Este trimestre llevas **${money(b.total_expense, lang)}** de gasto frente a `
@@ -172,7 +175,7 @@ function subscriptions(lang: Lang): DemoAnswer {
   ))
 
   return {
-    tools: [{ name: 'get_spending_by_merchant', label: 'Ranking merchants' }],
+    tools: [{ name: 'get_spending_by_merchant', label: 'Ranking merchants', arguments: periodArguments(range) }],
     text: pick(
       lang,
       'Estos son los comercios recurrentes que veo en tus movimientos:\n\n'
@@ -190,7 +193,7 @@ function whereToCut(lang: Lang): DemoAnswer {
 
   const lines = categories.map(c => pick(
     lang,
-    `- **${c.category}**: ${money(c.amount, lang)} al mes. Recortar un 15 % serían `
+    `- **${categoryLabel(c.category, lang)}**: ${money(c.amount, lang)} al mes. Recortar un 15 % serían `
       + `${money(c.amount * 0.15, lang)} al mes, ${money(c.amount * 0.15 * 12, lang)} al año.`,
     `- **${c.category}**: ${money(c.amount, lang)} a month. Trimming 15% would be `
       + `${money(c.amount * 0.15, lang)} a month, ${money(c.amount * 0.15 * 12, lang)} a year.`,
@@ -198,8 +201,7 @@ function whereToCut(lang: Lang): DemoAnswer {
 
   return {
     tools: [
-      { name: 'get_spending_by_category', label: 'Breaking down by category' },
-      { name: 'compare_periods', label: 'Comparing periods' },
+      { name: 'get_spending_by_category', label: 'Breaking down by category', arguments: periodArguments(range) },
     ],
     text: pick(
       lang,

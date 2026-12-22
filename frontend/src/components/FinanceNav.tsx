@@ -1,0 +1,38 @@
+import { NavLink, useLocation } from 'react-router'
+import type { GlobalFilters } from '../api/types'
+import { IS_DEMO } from '../demo/config'
+import { useIsCompactNav } from '../hooks/useMediaQuery'
+import { serializeFilters } from '../hooks/useUrlFilters'
+import { useT } from '../i18n'
+
+export function financeLink(path: '/transactions' | '/finances' | '/analytics', filters: GlobalFilters) {
+  const { from, to, day, account_id, category_id, flow, tags, merchant } = filters
+  const params = serializeFilters({
+    from: day || from, to: day || to, account_id, category_id, tags, flow,
+    merchant: path === '/analytics' ? undefined : merchant,
+  }, { from: '', to: '' })
+  // Keep explicit dates even when they happen to match today's default.
+  params.set('from', day || from)
+  params.set('to', day || to)
+  return `${path}?${params}`
+}
+
+export default function FinanceNav({ filters }: { filters: GlobalFilters }) {
+  const { t } = useT()
+  const location = useLocation()
+  const compact = useIsCompactNav()
+  if (!compact) return null
+  const destinations = [
+    ['/finances', t.navSummary],
+    ['/transactions', t.navTransactions],
+    ['/analytics', t.navAnalytics],
+  ] as const
+  return (
+    <nav className="finance-tabs" aria-label={t.navFinances}>
+      {destinations.map(([path, title]) => (
+        <NavLink key={path} to={location.pathname === path ? location : financeLink(path, filters)}>{title}</NavLink>
+      ))}
+      {!IS_DEMO && <NavLink to="/statements">{t.navStatements}</NavLink>}
+    </nav>
+  )
+}

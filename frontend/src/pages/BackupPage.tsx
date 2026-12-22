@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { ChangeEvent, ComponentType } from 'react'
 import { useT } from '../i18n'
 import type { Dict } from '../i18n'
@@ -6,6 +7,8 @@ import { exportBackup, importBackup } from '../api/client'
 import type { BackupDocument, BackupExportSelection, BackupImportSummary } from '../api/types'
 import { IconReceipt, IconBank, IconFolder, IconTag, IconSettings, IconTrendingUp, type IconProps } from '../components/icons'
 import { todayIso } from '../utils/dates'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { errorMessage } from '../api/errors'
 
 const BACKUP_SECTIONS: Array<{ key: keyof BackupExportSelection; label: keyof Dict; icon: ComponentType<IconProps> }> = [
   { key: 'transactions', label: 'backupSectionTransactions', icon: IconReceipt },
@@ -53,12 +56,14 @@ function SectionIcon({ sectionKey }: { sectionKey: keyof BackupExportSelection }
 
 export default function BackupPage() {
   const { t } = useT()
+  const client = useQueryClient()
 
   const [selection, setSelection] = useState<BackupExportSelection>(DEFAULT_SELECTION)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<BackupDocument | null>(null)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const [importSummary, setImportSummary] = useState<BackupImportSummary | null>(null)
@@ -70,8 +75,8 @@ export default function BackupPage() {
     setSelection(prev => ({ ...prev, [key]: !prev[key] }))
   }
 
-  async function handleExport() {
-    if (!hasSelectedExportSection) {
+  async function handleExport(sections = selection) {
+    if (!Object.values(sections).some(Boolean)) {
       setExportError(t.backupSelectAtLeastOne)
       return
     }
@@ -79,7 +84,7 @@ export default function BackupPage() {
     setExporting(true)
     setExportError(null)
     try {
-      const data = await exportBackup(selection)
+      const data = await exportBackup(sections)
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -90,7 +95,7 @@ export default function BackupPage() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (e) {
-      setExportError(String(e))
+      setExportError(errorMessage(e, t))
     } finally {
       setExporting(false)
     }
@@ -102,40 +107,41 @@ export default function BackupPage() {
     setSelectedFile(e.target.files?.[0] ?? null)
   }
 
-  async function handleImport() {
+  async function reviewImport() {
     if (!selectedFile) return
 
     setImportError(null)
     setImportSummary(null)
 
-    let data: unknown
-    try {
-      const text = await selectedFile.text()
-      data = JSON.parse(text)
-    } catch {
-      setImportError(t.backupErrorInvalidJson)
-      clearSelectedFile()
-      return
-    }
-
-    if (!isBackupDocument(data)) {
-      setImportError(t.backupErrorInvalidShape)
-      clearSelectedFile()
-      return
-    }
-
-    if (!window.confirm(t.backupImportConfirm)) {
-      clearSelectedFile()
-      return
-    }
-
     setImporting(true)
     try {
-      const summary = await importBackup(data)
-      setImportSummary(summary)
-    } catch (e) {
-      setImportError(String(e))
+      const text = await selectedFile.text()
+      const data: unknown = JSON.parse(text)
+      if (isBackupDocument(data)) {
+        setPreview(data)
+      } else {
+        setImportError(t.backupErrorInvalidShape)
+        clearSelectedFile()
+      }
+    } catch (error) {
+      setImportError(error instanceof SyntaxError ? t.backupErrorInvalidJson : t.backupUnreadable)
+      clearSelectedFile()
     } finally {
+      setImporting(false)
+    }
+  }
+
+  async function handleImport() {
+    if (!preview || importing) return
+    setImporting(true)
+    try {
+      const summary = await importBackup(preview)
+      setImportSummary(summary)
+      void client.invalidateQueries()
+    } catch (e) {
+      setImportError(errorMessage(e, t))
+    } finally {
+      setPreview(null)
       setImporting(false)
       clearSelectedFile()
     }
@@ -173,7 +179,7 @@ export default function BackupPage() {
           <button
             type="button"
             className="btn-primary"
-            onClick={handleExport}
+            onClick={() => void handleExport()}
             disabled={exporting || !hasSelectedExportSection}
           >
             {exporting ? t.backupExporting : t.backupExportBtn}
@@ -205,13 +211,30 @@ export default function BackupPage() {
           <button
             type="button"
             className="btn-primary"
-            onClick={handleImport}
+            onClick={reviewImport}
             disabled={importing || !selectedFile}
           >
             {importing ? t.backupImporting : t.backupImportSubmitBtn}
           </button>
         </div>
         {importError && <div className="import-error" style={{ marginTop: 8 }}>{importError}</div>}
+        {preview && selectedFile && (
+          <ConfirmDialog
+            title={t.backupImportTitle}
+            action={t.backupImportSubmitBtn}
+            pending={importing || exporting}
+            onCancel={() => setPreview(null)}
+            onConfirm={handleImport}
+          >
+            <strong>{selectedFile.name}</strong>
+            <p>{t.backupContents}: {BACKUP_SECTIONS.filter(({ key }) => preview[key] != null).map(({ label }) => String(t[label])).join(', ') || '—'}</p>
+            <p>{t.backupImportConfirm}</p>
+            <button type="button" className="btn-secondary" disabled={importing || exporting} onClick={() => void handleExport(DEFAULT_SELECTION)}>
+              {t.backupBeforeChange}
+            </button>
+            {exportError && <p role="alert">{exportError}</p>}
+          </ConfirmDialog>
+        )}
         {importSummary && (
           <div className="backup-summary">
             <h4 className="backup-summary-title">{t.backupSummaryTitle}</h4>

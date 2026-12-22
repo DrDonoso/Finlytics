@@ -2,25 +2,50 @@ import { useMemo } from 'react'
 import type { SummaryParams } from '../api/types'
 import {
   useAccounts, useCategories, useTags,
-  useByMonth, useByAccount, useCashflow,
+  useByDay, useByMonth, useByAccount, useCashflow, useOverviewMonths,
 } from '../api/queries'
 import { errorMessage } from '../api/errors'
 import GlobalFilterBar from '../components/GlobalFilterBar'
+import FinanceNav from '../components/FinanceNav'
+import QueryFailure from '../components/QueryFailure'
 import SpendingOverTime from '../components/SpendingOverTime'
 import SpendingByAccount from '../components/SpendingByAccount'
 import CashflowSankey from '../components/CashflowSankey'
 import { useT } from '../i18n'
-import { defaultRange } from '../utils'
+import { closedPeriod, presetRange, type DateRange } from '../utils'
+import { useToday } from '../hooks/useToday'
+import { isoDate } from '../utils/dates'
 import { useUrlFilters } from '../hooks/useUrlFilters'
 
 export default function AnalyticsPage() {
   const { t } = useT()
-  const { filters, setFilters, defaults } = useUrlFilters(defaultRange)
+  const months = useOverviewMonths()
+  const today = useToday()
+  const history = months.data?.months ?? []
+  const current = isoDate(today).slice(0, 7)
+  const currentOnly = history.includes(current) && !history.some(month => month < current)
+  return (
+    <main className="dashboard">
+      <h1 className="tx-page-title">{t.analyticsTitle}</h1>
+      {months.isPending ? <div role="status" className="state-box">{t.loading}</div> : (
+        <>
+          {months.error && <QueryFailure message={errorMessage(months.error, t)} retry={months.refetch} />}
+          <Trends initial={currentOnly ? presetRange('thisMonth', today) : closedPeriod(history, today)} />
+        </>
+      )}
+    </main>
+  )
+}
+
+function Trends({ initial }: { initial: DateRange }) {
+  const { t } = useT()
+  const { filters, setFilters, defaults } = useUrlFilters(() => initial)
 
   const EMPTY: never[] = useMemo(() => [], [])
   const accounts   = useAccounts().data   ?? EMPTY
   const categories = useCategories().data ?? EMPTY
   const allTags    = useTags().data       ?? EMPTY
+  const currency = accounts.find(account => account.id === filters.account_id)?.currency
 
   const params: SummaryParams = useMemo(() => ({
     from:        filters.from || undefined,
@@ -40,7 +65,10 @@ export default function AnalyticsPage() {
     flow:        params.flow,
   }), [params])
 
-  const byMonth   = useByMonth(params)
+  const daily = !!filters.from && filters.from.slice(0, 7) === filters.to.slice(0, 7)
+  const byMonth = useByMonth(params, { enabled: !daily })
+  const byDay = useByDay(params, { enabled: daily })
+  const series = daily ? byDay : byMonth
   const byAccount = useByAccount(byAccountParams)
   const cashflow  = useCashflow(params)
 
@@ -49,10 +77,8 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <main className="dashboard">
-      <div className="tx-page-header">
-        <h1 className="tx-page-title">{t.analyticsTitle}</h1>
-      </div>
+    <>
+      <FinanceNav filters={filters} />
       <GlobalFilterBar
         filters={filters}
         defaults={defaults}
@@ -63,18 +89,26 @@ export default function AnalyticsPage() {
         onClear={() => setFilters({ ...defaults, tags: [] })}
       />
 
+      <div className="flow-switch" role="group" aria-label={t.chartCashflow}>
+        <button type="button" aria-pressed={!filters.flow} onClick={() => handleFlowClick(undefined)}>{t.tableFilterAll}</button>
+        <button type="button" aria-pressed={filters.flow === 'income'} onClick={() => handleFlowClick('income')}>{t.legendIncome}</button>
+        <button type="button" aria-pressed={filters.flow === 'expense'} onClick={() => handleFlowClick('expense')}>{t.legendExpense}</button>
+      </div>
       <div className="charts-row">
-        <SpendingByAccount
-          data={byAccount.data ?? []}
-          loading={byAccount.isPending}
-          error={byAccount.error ? errorMessage(byAccount.error, t) : null}
+        <SpendingOverTime
+          data={series.data ?? []}
+          currency={currency}
+          daily={daily}
+          loading={series.isPending}
+          error={series.error ? errorMessage(series.error, t) : null}
           selectedFlow={filters.flow}
           onFlowClick={handleFlowClick}
         />
-        <SpendingOverTime
-          data={byMonth.data ?? []}
-          loading={byMonth.isPending}
-          error={byMonth.error ? errorMessage(byMonth.error, t) : null}
+        <SpendingByAccount
+          showContext={filters.account_id != null}
+          data={byAccount.data ?? []}
+          loading={byAccount.isPending}
+          error={byAccount.error ? errorMessage(byAccount.error, t) : null}
           selectedFlow={filters.flow}
           onFlowClick={handleFlowClick}
         />
@@ -82,12 +116,13 @@ export default function AnalyticsPage() {
 
       <CashflowSankey
         data={cashflow.data ?? null}
+        currency={currency}
         loading={cashflow.isPending}
         error={cashflow.error ? errorMessage(cashflow.error, t) : null}
         categories={categories}
         selectedCategoryId={filters.category_id}
         onCategoryClick={(id) => setFilters(f => ({ ...f, category_id: id }))}
       />
-    </main>
+    </>
   )
 }

@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect, useMemo } from 'react'
+import { Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { SyntheticEvent } from 'react'
 import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router'
 import { useT } from '../i18n'
@@ -39,8 +39,8 @@ function prefetchFrom(event: SyntheticEvent) {
  * A nav group unfolds when one of its routes becomes active, and stays
  * foldable by hand while the visitor is still on it.
  */
-function useExpandedWhenActive(active: boolean) {
-  const [expanded, setExpanded] = useState(active)
+function useExpandedWhenActive(active: boolean, initial = active) {
+  const [expanded, setExpanded] = useState(initial)
   const [wasActive, setWasActive] = useState(active)
   if (active !== wasActive) {
     setWasActive(active)
@@ -56,21 +56,30 @@ export default function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   const compactNav = useIsCompactNav()
+  const previousPath = useRef(location.pathname)
+  useLayoutEffect(() => {
+    if (previousPath.current !== location.pathname && !location.hash && (window.scrollY || window.scrollX)) {
+      window.scrollTo({ top: 0, left: 0 })
+    }
+    previousPath.current = location.pathname
+  }, [location.pathname, location.hash])
 
   const [mobileOpen, setMobileOpen] = useState(false)
+  const drawerButton = useRef<HTMLButtonElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
   const [desktopCollapsed, setDesktopCollapsed] = useState(storedCollapsed)
 
   // The drawer closes when a navigation lands on another route
-  const [drawerPath, setDrawerPath] = useState(location.pathname)
-  if (drawerPath !== location.pathname) {
-    setDrawerPath(location.pathname)
+  const [drawerPath, setDrawerPath] = useState(location.key)
+  if (drawerPath !== location.key || (mobileOpen && !compactNav)) {
+    setDrawerPath(location.key)
     setMobileOpen(false)
   }
 
   // ── Finances accordion ───────────────────────────────────────────────────
   const isOnFinances = ['/finances', '/transactions', '/analytics', '/statements']
     .some(p => location.pathname.startsWith(p))
-  const [financesExpanded, setFinancesExpanded] = useExpandedWhenActive(isOnFinances)
+  const [financesExpanded, setFinancesExpanded] = useExpandedWhenActive(isOnFinances, isOnFinances || !compactNav)
 
   // ── Investments accordion ────────────────────────────────────────────────
   const isOnInvestments = location.pathname.startsWith('/investments')
@@ -96,11 +105,17 @@ export default function Layout() {
   const isOnSettings = location.pathname.startsWith('/settings')
   const [settingsExpanded, setSettingsExpanded] = useExpandedWhenActive(isOnSettings)
 
-  // ── Settings group collapsibles (default collapsed) ─────────────────────
-  const [sgData,   setSgData]   = useState(false)
-  const [sgRules,  setSgRules]  = useState(false)
-  const [sgSystem, setSgSystem] = useState(false)
-  const [sgApp,    setSgApp]    = useState(false)
+  const setting = location.pathname.split('/')[2]
+  const [sgData, setSgData] = useExpandedWhenActive(isOnSettings && ['categories', 'tags', 'accounts'].includes(setting))
+  const [sgSystem, setSgSystem] = useExpandedWhenActive(isOnSettings && ['connectors', 'notifications', 'assistant', 'backup', 'security'].includes(setting))
+  const [sgApp, setSgApp] = useExpandedWhenActive(isOnSettings && ['appearance', 'about'].includes(setting))
+
+  useEffect(() => {
+    if (!compactNav || !mobileOpen) return
+    const opener = drawerButton.current
+    sidebar.current?.querySelector<HTMLElement>('.sidebar-nav a')?.focus()
+    return () => opener?.focus({ preventScroll: true })
+  }, [compactNav, mobileOpen])
 
   // Warm the pages a visitor most likely opens next, once the first one has
   // settled. Production only: under the dev server every import is a fresh
@@ -155,14 +170,14 @@ export default function Layout() {
           <span className="topbar-logo">Finlytics</span>
         </Link>
         <div className="topbar-actions">
-          {compactNav && <AssistantLauncher variant="toolbar" />}
+          <AssistantLauncher />
           <PrivacyToggle />
           <NotificationBell />
         </div>
       </header>
 
       {/* ── Mobile overlay ───────────────────────────────────── */}
-      {mobileOpen && (
+      {mobileOpen && compactNav && (
         <div
           className="sidebar-overlay"
           onClick={() => setMobileOpen(false)}
@@ -172,7 +187,9 @@ export default function Layout() {
 
       {/* ── Sidebar ─────────────────────────────────────────── */}
       <aside
+        ref={sidebar}
         id={SIDEBAR_ID}
+        inert={compactNav ? !mobileOpen : desktopCollapsed}
         className={[
           'sidebar',
           mobileOpen ? 'mobile-open' : '',
@@ -186,12 +203,13 @@ export default function Layout() {
             <span className="nav-label">{t.navHome}</span>
           </NavLink>
 
+          <span className="sidebar-group-label">{t.navActivity}</span>
           {/* Finanzas expandable section */}
           <div className="sidebar-section">
             <div className="sidebar-section-header">
               <button
                 type="button"
-                className={`sidebar-section-btn${isOnFinances ? ' active' : ''}`}
+                className={`sidebar-section-btn${location.pathname === '/finances' ? ' active' : ''}`}
                 onClick={() => navigate('/finances')}
                 data-prefetch="/finances"
               >
@@ -228,12 +246,13 @@ export default function Layout() {
             )}
           </div>
 
+          <span className="sidebar-group-label">{t.navWealth}</span>
           {/* Inversiones expandable section */}
           <div className="sidebar-section">
             <div className="sidebar-section-header">
               <button
                 type="button"
-                className={`sidebar-section-btn${isOnInvestments ? ' active' : ''}`}
+                className={`sidebar-section-btn${location.pathname === '/investments' ? ' active' : ''}`}
                 onClick={() => navigate('/investments')}
                 data-prefetch="/investments"
               >
@@ -288,10 +307,11 @@ export default function Layout() {
           </NavLink>
 
           {/* Ajustes expandable section */}
-          <div className="sidebar-section">
+          <div className="sidebar-section sidebar-settings">
             <button
               type="button"
               className={`sidebar-section-btn${isOnSettings ? ' active' : ''}`}
+              aria-expanded={settingsExpanded}
               onClick={() => setSettingsExpanded(v => !v)}
             >
               <IconSettings size={17} className="nav-icon" />
@@ -327,21 +347,9 @@ export default function Layout() {
                       </>
                     )}
 
-                    {/* REGLAS */}
-                    <button
-                      type="button"
-                      className="sidebar-group-label sidebar-group-toggle"
-                      onClick={() => setSgRules(v => !v)}
-                      aria-expanded={sgRules}
-                    >
-                      {t.settingsGroupRules}
-                      <IconChevronDown size={14} className={`sidebar-arrow${sgRules ? ' open' : ''}`} />
-                    </button>
-                    {sgRules && (
-                      <NavLink to="/settings/rules" className={navLinkClass}>
-                        <span className="nav-label">{t.navRules}</span>
-                      </NavLink>
-                    )}
+                    <NavLink to="/settings/rules" className={navLinkClass}>
+                      <span className="nav-label">{t.navRules}</span>
+                    </NavLink>
 
                     {/* SISTEMA */}
                     <button
@@ -433,7 +441,7 @@ export default function Layout() {
       </aside>
 
       {/* ── Main content ─────────────────────────────────────── */}
-      <div className={`app-content${desktopCollapsed ? ' desktop-collapsed' : ''}`}>
+      <div className={`app-content${desktopCollapsed ? ' desktop-collapsed' : ''}`} inert={compactNav && mobileOpen}>
         {/* Pages are code-split (App.tsx). This is the only Suspense boundary:
             navigations run in a transition, so after the first page React keeps the
             current one on screen until the next chunk arrives instead of flashing
@@ -451,19 +459,20 @@ export default function Layout() {
             <IconHome size={20} />
             <span>{t.navHome}</span>
           </NavLink>
-          <NavLink to="/finances" className={() => bottomNavClass(isOnFinances)}>
+          <NavLink to={location.pathname === '/finances' ? location : '/finances'} className={() => bottomNavClass(isOnFinances)}>
             <IconWallet size={20} />
             <span>{t.navFinances}</span>
           </NavLink>
           <NavLink to="/investments" className={() => bottomNavClass(isOnInvestments)}>
             <IconTrendingUp size={20} />
-            <span>{t.navInvestments}</span>
+            <span>{t.navPortfolio}</span>
           </NavLink>
           <NavLink to="/mortgage" className={({ isActive }) => bottomNavClass(isActive)}>
             <IconBuilding size={20} />
             <span>{t.navMortgage}</span>
           </NavLink>
           <button
+            ref={drawerButton}
             type="button"
             className={bottomNavClass(mobileOpen || isOnSettings)}
             onClick={() => setMobileOpen(v => !v)}
@@ -478,7 +487,6 @@ export default function Layout() {
 
       {/* Mounted here rather than per-page so the assistant follows the user
           across routes without losing the thread it is in the middle of. */}
-      {!compactNav && <AssistantLauncher />}
       <AssistantPanel />
     </div>
   )

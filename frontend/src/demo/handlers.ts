@@ -309,7 +309,7 @@ const assistant = [
     const stream = new ReadableStream({
       async start(controller) {
         for (const tool of answer.tools) {
-          controller.enqueue(sseFrame('tool', tool))
+          controller.enqueue(sseFrame('tool', { name: tool.name, label: tool.label }))
           await sleep(TOOL_DELAY_MS)
         }
         for (const chunk of chunksOf(answer.text)) {
@@ -321,7 +321,7 @@ const assistant = [
           id: nextMessageId++,
           role: 'assistant' as const,
           content: answer.text,
-          tool_calls: answer.tools.map(t => ({ name: t.name, arguments: '{}', ok: true })),
+          tool_calls: answer.tools.map(t => ({ name: t.name, arguments: t.arguments ?? '{}', ok: true })),
           created_at: new Date().toISOString(),
         }
         conversation.messages.push(stored)

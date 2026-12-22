@@ -20,6 +20,9 @@ import { renderMarkdown } from '../components/AssistantMessage'
 import { AssistantProvider } from '../contexts/AssistantContext'
 import { handlers } from '../demo/handlers'
 import { LanguageProvider } from '../i18n'
+import { PrivacyProvider } from '../contexts/PrivacyContext'
+import PrivacyToggle from '../components/PrivacyToggle'
+import { ledgerSources } from '../utils/assistantSources'
 
 const server = setupServer(...handlers)
 
@@ -71,6 +74,42 @@ describe('the launcher', () => {
 })
 
 describe('the panel', () => {
+  it('requires a fresh reveal after closing a private conversation, including the draft', async () => {
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <PrivacyProvider><PrivacyToggle />
+          <AssistantProvider><AssistantLauncher /><AssistantPanel /></AssistantProvider>
+        </PrivacyProvider>
+      </QueryClientProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: /asistente|assistant/i }))
+    await user.type(screen.getByRole('textbox'), '123 EUR')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: /ocultar importes|hide amounts/i }))
+    await user.click(screen.getByRole('button', { name: /asistente|assistant/i }))
+    expect(screen.queryByDisplayValue('123 EUR')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /mostrar el chat|show chat/i }))
+    expect(screen.getByRole('textbox')).toHaveValue('123 EUR')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: /asistente|assistant/i }))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    localStorage.removeItem('finlytics_privacy')
+  })
+
+  it('links only successful, reproducible queries to the ledger', () => {
+    const query = { name: 'search_transactions', ok: true, arguments: JSON.stringify({
+      from_date: '2026-03-01', account_id: 2, tags: ['Food & drink'], description: 'A&B', amount_min: 40,
+    }) }
+    const [source] = ledgerSources(query) ?? []
+    const params = new URL(source.url, 'https://example.org').searchParams
+    expect(Object.fromEntries(params)).toEqual({ from: '2026-03-01', account_id: '2', tag: 'Food & drink', q: 'A&B', min: '40' })
+    expect(ledgerSources({ ...query, ok: false })).toEqual([])
+    expect(ledgerSources({ ...query, arguments: '{"from_date":' })).toBeNull()
+    expect(ledgerSources({ ...query, arguments: '{"from_date":"2026-02-31"}' })).toBeNull()
+    expect(ledgerSources({ ...query, arguments: '{"unknown":123}' })).toBeNull()
+  })
+
   it('opens with the suggested prompts on an empty thread', async () => {
     await openPanel()
     const suggestions = await screen.findAllByRole('button', { name: /\?$/ })

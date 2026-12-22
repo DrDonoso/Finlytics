@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation, useNavigationType } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { TransactionsViewFilters } from '../api/types'
-import { matchPreset, presetRange } from '../utils'
+import { closedPeriod, matchPreset, presetRange } from '../utils'
 import { parseFilters, serializeFilters, useDebouncedFilter, useUrlFilters } from './useUrlFilters'
 
 const APRIL = { from: '2025-04-01', to: '2025-04-30' }
@@ -84,6 +84,12 @@ describe('date presets', () => {
 
   it('crosses the year boundary in January', () => {
     expect(presetRange('lastMonth', new Date(2025, 0, 10))).toEqual({ from: '2024-12-01', to: '2024-12-31' })
+  })
+
+  it('uses six completed calendar months and keeps gaps in the original time window', () => {
+    expect(presetRange('6m', new Date(2026, 0, 20))).toEqual({ from: '2025-07-01', to: '2025-12-31' })
+    expect(closedPeriod(['2023-08', '2024-02', '2024-04'], new Date(2024, 3, 21)))
+      .toEqual({ from: '2023-09-01', to: '2024-02-29' })
   })
 
   it('recognises a preset and reports a custom range as none', () => {

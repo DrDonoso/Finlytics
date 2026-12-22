@@ -95,11 +95,14 @@ describe('the mobile drawer', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(sidebar).not.toHaveClass('mobile-open')
+    expect(sidebar).toHaveAttribute('inert')
+    expect(container.querySelector('.bottom-nav button')).toHaveFocus()
   })
 })
 
 describe('a nav group', () => {
   it('unfolds when its route becomes active and can be folded while on it', async () => {
+    emulateCompactViewport()
     const { sidebar } = renderShell()
     const section = sidebar.querySelector<HTMLElement>('[data-prefetch="/finances"]')!
     const arrow = section.closest('.sidebar-section-header')!
@@ -128,6 +131,12 @@ describe('a nav group', () => {
     fireEvent.click(section)
     await screen.findByText('page')
     expect(arrow).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('exposes the active settings page and does not nest Rules inside Rules', () => {
+    const { sidebar } = renderShell('/settings/appearance')
+    expect(sidebar.querySelector('a[href="/settings/appearance"]')).toHaveAttribute('aria-current', 'page')
+    expect(sidebar.querySelector('a[href="/settings/rules"]')).not.toBeNull()
   })
 })
 

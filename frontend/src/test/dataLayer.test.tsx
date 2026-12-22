@@ -13,11 +13,14 @@ import { createQueryClient } from '../api/queryClient'
 import type { NotificationOut } from '../api/types'
 import RuleFormModal from '../components/RuleFormModal'
 import { AuthProvider, useAuth } from '../contexts/AuthContext'
+import App from '../App'
 import { NotificationsProvider, useNotifications } from '../contexts/NotificationsContext'
 import { LanguageProvider } from '../i18n'
 import en from '../i18n/en'
 
 const client = vi.hoisted(() => ({
+  createRule: vi.fn(),
+  applyRule: vi.fn(),
   previewRule: vi.fn(),
   getNotifications: vi.fn(),
   getUnreadCount: vi.fn(),
@@ -47,6 +50,41 @@ function renderWithClient(ui: ReactNode, queryClient = createQueryClient()) {
   )
   return queryClient
 }
+
+it.each(['offline', 'malformed', 'profile'])('does not offer first-time setup after a failed startup (%s)', async failure => {
+  if (failure === 'offline') client.getAuthStatus.mockRejectedValueOnce(new TypeError())
+  if (failure === 'malformed') client.getAuthStatus.mockResolvedValueOnce({ authenticated: false })
+  if (failure === 'profile') {
+    client.getAuthStatus.mockResolvedValueOnce({ initialized: true, authenticated: true })
+    client.getMe.mockRejectedValueOnce(new TypeError())
+  }
+  client.getAuthStatus.mockResolvedValueOnce({ initialized: true, authenticated: false })
+  const user = userEvent.setup()
+  renderWithClient(<App />)
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.startupUnavailable)
+  expect(screen.queryByText(en.authSetupTitle)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: en.wizardRetry }))
+  expect(await screen.findByRole('heading', { name: en.authLoginTitle })).toBeInTheDocument()
+})
+
+it('rechecks matches and retries application without creating a second rule', async () => {
+  const user = userEvent.setup()
+  client.previewRule.mockResolvedValueOnce({ count: 3 }).mockResolvedValueOnce({ count: 2 })
+  client.createRule.mockResolvedValue({ id: 12, name: 'Market' })
+  client.applyRule.mockRejectedValueOnce(new TypeError()).mockResolvedValueOnce({ applied: 2 })
+  const onSave = vi.fn()
+  renderWithClient(<RuleFormModal initialValues={{ name: 'Market', description_value: 'market' }}
+    categories={[]} availableTags={[]} onSave={onSave} onClose={vi.fn()} />)
+  await user.click(await screen.findByRole('checkbox', { name: en.rulesApplyCheckbox(3) }))
+  await user.click(screen.getByRole('button', { name: en.rulesBtnSaveAndApply }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.ruleSavedNotApplied)
+  expect(onSave).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: en.ruleReview }))
+  await user.click(await screen.findByRole('button', { name: en.ruleRetry(2) }))
+  expect(client.createRule).toHaveBeenCalledOnce()
+  expect(client.applyRule).toHaveBeenCalledTimes(2)
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 12 }), 2)
+})
 
 describe('the notifications badge', () => {
   function notification(id: number, read = false): NotificationOut {

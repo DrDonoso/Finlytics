@@ -7,6 +7,7 @@ import { queryKeys, useConnections, useInvestmentPlugins } from '../api/queries'
 import { useT } from '../i18n'
 import type { Dict } from '../i18n'
 import IndexaWizard from '../components/IndexaWizard'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { getPluginLogo, pluginInitial } from '../investments/registry'
 import { IconCheck, IconAlert, IconLoading } from '../components/icons'
 
@@ -48,6 +49,7 @@ export default function ConnectorsPage() {
   const error = investmentError ? messageOf(investmentError) : null
   const [wizardOpen, setWizardOpen] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
+  const [disconnectTarget, setDisconnectTarget] = useState<InvestmentConnection | null>(null)
   const [disconnectError, setDisconnectError] = useState<string | null>(null)
 
   // A connection change also invalidates every figure derived from it.
@@ -57,14 +59,12 @@ export default function ConnectorsPage() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.notifications, exact: true })
   }
 
-  function handleDisconnect(conn: InvestmentConnection) {
-    if (!window.confirm(conn.plugin_id === 'fidelity-espp'
-      ? t.fidelityClearDataConfirm
-      : `${t.connectorDisconnect}?`)) return
+  function handleDisconnect() {
+    if (!disconnectTarget || disconnecting) return
     setDisconnectError(null)
     setDisconnecting(true)
-    disconnectConnection(conn.id)
-      .then(() => { setDisconnecting(false); refreshConnections() })
+    disconnectConnection(disconnectTarget.id)
+      .then(() => { setDisconnectTarget(null); setDisconnecting(false); refreshConnections() })
       .catch(err => { setDisconnecting(false); setDisconnectError(messageOf(err)) })
   }
 
@@ -81,7 +81,7 @@ export default function ConnectorsPage() {
           <span className="connected-badge"><IconCheck size={13} /> {t.connectorConnected}</span>
           <button
             className="btn-disconnect"
-            onClick={() => handleDisconnect(conn)}
+            onClick={() => setDisconnectTarget(conn)}
             disabled={disconnecting}
           >
             {t.fidelityClearData}
@@ -115,7 +115,7 @@ export default function ConnectorsPage() {
           <span className="connected-badge"><IconCheck size={13} /> {t.connectorConnected}</span>
           <button
             className="btn-disconnect"
-            onClick={() => conn && handleDisconnect(conn)}
+            onClick={() => conn && setDisconnectTarget(conn)}
             disabled={disconnecting}
           >
             {t.connectorDisconnect}
@@ -155,7 +155,6 @@ export default function ConnectorsPage() {
       {/* ── Investment connectors ─────────────────────────────── */}
       <div className="card settings-card">
         <h2 className="settings-section-title">{t.connectorsInvestmentsTitle}</h2>
-        {disconnectError && <p role="alert" className="assistant-save-error">{disconnectError}</p>}
         {loading ? (
           <div className="state-box">
             <IconLoading size={18} />
@@ -187,6 +186,21 @@ export default function ConnectorsPage() {
         )}
       </div>
 
+      {disconnectTarget && (
+        <ConfirmDialog
+          title={plugins.find(p => p.id === disconnectTarget.plugin_id)?.name ?? disconnectTarget.plugin_id}
+          action={disconnectTarget.plugin_id === 'fidelity-espp' ? t.fidelityClearData : t.connectorDisconnect}
+          pending={disconnecting}
+          error={disconnectError}
+          destructive
+          onConfirm={handleDisconnect}
+          onCancel={() => { setDisconnectTarget(null); setDisconnectError(null) }}
+        >
+          {disconnectTarget.account_label_masked && <strong>{disconnectTarget.account_label_masked}</strong>}
+          <p>{disconnectTarget.plugin_id === 'fidelity-espp' ? t.fidelityClearDataConfirm : t.disconnectImpact}</p>
+          {!disconnecting && <Link to="/settings/backup">{t.backupBeforeChange}</Link>}
+        </ConfirmDialog>
+      )}
       {wizardOpen && (
         <IndexaWizard
           onClose={() => setWizardOpen(false)}

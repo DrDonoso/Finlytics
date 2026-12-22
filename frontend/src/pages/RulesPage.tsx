@@ -6,11 +6,13 @@ import { useRules, useCategories, useTags, queryKeys } from '../api/queries'
 import { errorMessage } from '../api/errors'
 import { useT, categoryLabel } from '../i18n'
 import RuleFormModal from '../components/RuleFormModal'
+import { useToast } from '../contexts/ToastContext'
 import { IconLoading, IconSettings, IconCheck, IconClose, IconPencil, IconTrash } from '../components/icons'
 
 export default function RulesPage() {
   const { t, lang } = useT()
   const queryClient = useQueryClient()
+  const showToast = useToast()
   const rulesQuery = useRules()
   const categoriesQuery = useCategories()
   const tagsQuery = useTags()
@@ -63,8 +65,8 @@ export default function RulesPage() {
     setRuleModalTarget(undefined)
   }
 
-  function handleRuleSaved() {
-    queryClient.invalidateQueries({ queryKey: queryKeys.rules })
+  function handleRuleSaved(_rule: Rule, applied?: number) {
+    if (applied != null) showToast(t.rulesSaveAndApplyToast(applied))
     closeModal()
   }
 

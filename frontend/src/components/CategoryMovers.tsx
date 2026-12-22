@@ -6,6 +6,7 @@ import { IconAlert, IconLoading, IconChartBar, TrendArrow } from './icons'
 
 interface Props {
   current: CategorySummary[]
+  currency?: string
   previous: CategorySummary[]
   categories: Category[]
   loading: boolean
@@ -13,7 +14,7 @@ interface Props {
   error: string | null
 }
 
-function DeltaCell({ row }: { row: MoverRow }) {
+function DeltaCell({ row, currency }: { row: MoverRow; currency?: string }) {
   const { t, formatCurrency, formatPercent } = useT()
   if (!row.delta) return <span className="movers-delta movers-delta-dash">—</span>
 
@@ -29,13 +30,13 @@ function DeltaCell({ row }: { row: MoverRow }) {
 
   return (
     <span className={`movers-delta ${cls}`}>
-      <TrendArrow value={row.delta.abs} /> <span className="private">{sign}{formatCurrency(row.delta.abs)}</span> ({formatPercent(row.delta.pct, { signed: true })})
+      <TrendArrow value={row.delta.abs} /> <span className="private">{sign}{formatCurrency(row.delta.abs, currency)}</span> ({formatPercent(row.delta.pct, { signed: true })})
     </span>
   )
 }
 
 export default function CategoryMovers({
-  current, previous, categories, loading, prevLoading, error,
+  current, currency, previous, categories, loading, prevLoading, error,
 }: Props) {
   const { t, lang, formatCurrency } = useT()
 
@@ -96,12 +97,12 @@ export default function CategoryMovers({
                 <td className="movers-td movers-td-name">
                   {categoryLabel(row.category, lang, dynamicEs)}
                 </td>
-                <td className="movers-td movers-td-num private">{formatCurrency(row.current)}</td>
-                <td className="movers-td movers-td-num movers-td-prev">
-                  {row.previous !== null ? <span className="private">{formatCurrency(row.previous)}</span> : '—'}
+                <td className="movers-td movers-td-num" data-label={t.moversColCurrent}><span className="private">{formatCurrency(row.current, currency)}</span></td>
+                <td className="movers-td movers-td-num movers-td-prev" data-label={t.moversColPrevious}>
+                  {row.previous !== null ? <span className="private">{formatCurrency(row.previous, currency)}</span> : '—'}
                 </td>
-                <td className="movers-td movers-td-change">
-                  <DeltaCell row={row} />
+                <td className="movers-td movers-td-change" data-label={t.moversColChange}>
+                  <DeltaCell row={row} currency={currency} />
                 </td>
               </tr>
             ))}

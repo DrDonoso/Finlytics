@@ -1,0 +1,13 @@
+{
+  "kind": "fixed",
+  "icon": "lock",
+  "link": "/settings/appearance",
+  "es": {
+    "title": "Más privacidad y confirmaciones claras",
+    "body": "El modo privado también oculta el chat. Al cambiar una simulación de hipoteca tendrás que recalcular antes de registrarla. Al importar extractos, revisa las filas visibles y el lote completo por separado y vuelve a las cuentas sin repetir la extracción."
+  },
+  "en": {
+    "title": "More privacy and clearer confirmations",
+    "body": "Private mode now hides chat, too. Changing a mortgage simulation requires recalculating before recording it. When importing statements, review visible rows and batch totals separately and return to account selection without repeating extraction."
+  }
+}

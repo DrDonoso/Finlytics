@@ -3,8 +3,9 @@ import { Link } from 'react-router'
 import { useMortgageOverview, useMortgages } from '../api/queries'
 import { useT, formatDate } from '../i18n'
 import CardHeader from './CardHeader'
-import { Percent } from './Money'
-import { IconChevronRight } from './icons'
+import { IconArrowRight } from './icons'
+import QueryFailure from './QueryFailure'
+import { errorMessage } from '../api/errors'
 
 /** Dashboard snapshot: outstanding debt, progress and next instalment. */
 export default function MortgageSnapshotCard() {
@@ -13,7 +14,9 @@ export default function MortgageSnapshotCard() {
   const firstId = list.data?.[0]?.id ?? null
   const overview = useMortgageOverview(firstId)
 
-  // Stay invisible until there is something worth showing.
+  if (list.error || overview.error) {
+    return <QueryFailure message={errorMessage(list.error ?? overview.error, t)} retry={list.error ? list.refetch : overview.refetch} />
+  }
   if (!overview.data) return null
   const data = overview.data
 
@@ -21,12 +24,14 @@ export default function MortgageSnapshotCard() {
     <div className="card mortgage-snapshot">
       <CardHeader
         title={t.mortgageCardTitle}
-        action={<Link to="/mortgage" className="card-link">{t.mortgageCardViewDetail} <IconChevronRight size={14} /></Link>}
+        action={<Link to="/mortgage" className="card-link">{t.mortgageCardViewDetail} <IconArrowRight size={15} /></Link>}
       />
       <div className="mortgage-snapshot__body">
         <div className="mortgage-snapshot__main">
-          <span className="mortgage-snapshot__label">{t.mortgageKpiOutstanding}</span>
-          <span className="mortgage-snapshot__value private num">{formatCurrency(data.outstanding_balance)}</span>
+          <div className="inv-snapshot-total">
+            <span className="mortgage-snapshot__value private num">{formatCurrency(data.outstanding_balance)}</span>
+            <span className="mortgage-snapshot__label">{t.mortgageKpiOutstanding}</span>
+          </div>
           <div
             className="mortgage-progress"
             role="progressbar"
@@ -42,12 +47,12 @@ export default function MortgageSnapshotCard() {
             />
           </div>
           <span className="mortgage-snapshot__sub">
-            <Percent value={data.progress_pct} /> · {data.months_remaining} {t.mortgageMonthsShort} {t.mortgageRemainingSuffix}
+            {t.dashboardPaid(formatPercent(data.progress_pct))} · {data.months_remaining} {t.mortgageMonthsShort} {t.mortgageRemainingSuffix}
           </span>
         </div>
         <div className="mortgage-snapshot__side">
           <div>
-            <span className="mortgage-snapshot__label">{t.mortgageKpiPayment}</span>
+            <span className="mortgage-snapshot__label">{data.next_payment_date ? `${t.dashboardNextPayment} · ${formatDate(data.next_payment_date, lang)}` : t.mortgageKpiPayment}</span>
             <span className="mortgage-snapshot__side-value private num">{formatCurrency(data.current_payment)}</span>
           </div>
           <div>

@@ -10,7 +10,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Dashboard from './Dashboard'
 import { createQueryClient } from '../api/queryClient'
@@ -32,6 +32,7 @@ vi.mock('../api/client', () => ({
   getOverview: (...a: unknown[]) => getOverview(...a),
   getOverviewMonths: (...a: unknown[]) => getOverviewMonths(...a),
   getByAccount: (...a: unknown[]) => getByAccount(...a),
+  getByMonth: async () => [],
   getCombinedOverview: (...a: unknown[]) => getCombinedOverview(...a),
   getStatementReminder: (...a: unknown[]) => getStatementReminder(...a),
   getMortgageNetWorth: (...a: unknown[]) => getMortgageNetWorth(...a),
@@ -269,6 +270,39 @@ describe('Dashboard when accounts cannot be read', () => {
 // ── Savings rate ──────────────────────────────────────────────────────────────
 
 describe('Savings-rate change indicator', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 6, 15))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('does not compare a month with a missing statement against a complete month', async () => {
+    getStatementReminder.mockResolvedValue({ year: 2026, month: 6, missing_account_ids: [1] })
+    renderDashboard()
+    expect(await screen.findByText(es.dashboardPartialPeriod)).toBeInTheDocument()
+    expect(document.querySelector('.period-summary')).not.toHaveTextContent(/vs\.|pp/)
+    expect(getOverview).not.toHaveBeenCalledWith(expect.objectContaining({ from: '2026-05-01' }))
+  })
+
+  it('does not label a non-consecutive or in-progress month as the comparison', async () => {
+    getOverviewMonths.mockResolvedValue({ months: ['2026-04', '2026-06', '2026-07'], latest: '2026-07' })
+    renderDashboard()
+    await screen.findByText('Neto de junio de 2026')
+    expect(screen.queryByText(/pp/)).toBeNull()
+    expect(screen.getByText(es.dashboardCoverage)).toBeInTheDocument()
+    expect(getOverview).not.toHaveBeenCalledWith(expect.objectContaining({ from: '2026-07-01' }))
+  })
+
+  it('labels the current result and compares like-for-like monthly rates, not the all-time rate', async () => {
+    getOverview.mockImplementation(async (range?: { from: string }) => ({
+      ...OVERVIEW, total_income: 1000, net: range?.from === '2026-06-01' ? 200 : range?.from === '2026-05-01' ? 100 : 800,
+    }))
+    renderDashboard()
+    expect(await screen.findByText(/\+10,0 pp/)).toHaveTextContent(/may.*2026/)
+    expect(document.querySelector('.period-summary')).toHaveTextContent(/20,0\s%/)
+    expect(document.querySelector('.trend-stats')).toHaveTextContent(/80,0\s%/)
+  })
+
   it('is not shown when there is only one month of data', async () => {
     // With a single month there is nothing to compare against; fabricating a
     // baseline would be worse than showing nothing.

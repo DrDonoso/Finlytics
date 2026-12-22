@@ -11,6 +11,8 @@ interface AuthState {
 }
 
 interface AuthContextValue extends AuthState {
+  startupError: boolean
+  retryStartup: () => void
   onSetupSuccess: (username: string) => void
   onLoginSuccess: (username: string) => void
   onLogout: () => Promise<void>
@@ -21,12 +23,20 @@ const AuthContext = createContext<AuthContextValue>({
   initialized: false,
   authenticated: false,
   username: null,
+  startupError: false,
+  retryStartup: () => {},
   onSetupSuccess: () => {},
   onLoginSuccess: () => {},
   onLogout: async () => {},
 })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [startupError, setStartupError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const retryStartup = useCallback(() => {
+    setStartupError(false)
+    setAttempt(n => n + 1)
+  }, [])
   const [state, setState] = useState<AuthState>({
     loading: true,
     initialized: false,
@@ -41,25 +51,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const status = await getAuthStatus()
         if (cancelled) return
-
-        if (status.authenticated) {
-          try {
-            const me = await getMe()
-            if (!cancelled) setState({ loading: false, ...status, username: me.username })
-          } catch {
-            if (!cancelled) setState({ loading: false, ...status, username: null })
-          }
-        } else {
-          if (!cancelled) setState({ loading: false, ...status, username: null })
+        if (typeof status?.initialized !== 'boolean' || typeof status.authenticated !== 'boolean'
+          || (!status.initialized && status.authenticated)) {
+          setStartupError(true)
+          return
         }
+
+        const username = status.authenticated ? (await getMe()).username : null
+        if (!cancelled) setState({ loading: false, ...status, username })
       } catch {
-        if (!cancelled) setState({ loading: false, initialized: false, authenticated: false, username: null })
+        if (!cancelled) setStartupError(true)
       }
     }
 
     init()
     return () => { cancelled = true }
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     registerOn401Handler(() => {
@@ -91,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Memoised: without this the object is new on every provider render and triggers a full re-render of the app, which hangs from this context.
   const value = useMemo(
-    () => ({ ...state, onSetupSuccess, onLoginSuccess, onLogout }),
-    [state, onSetupSuccess, onLoginSuccess, onLogout],
+    () => ({ ...state, startupError, retryStartup, onSetupSuccess, onLoginSuccess, onLogout }),
+    [state, startupError, retryStartup, onSetupSuccess, onLoginSuccess, onLogout],
   )
 
   return createElement(AuthContext.Provider, { value }, children)

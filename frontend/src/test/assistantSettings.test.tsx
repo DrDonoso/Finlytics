@@ -88,7 +88,11 @@ async function promptBox(): Promise<HTMLTextAreaElement> {
     const el = document.querySelector('.assistant-prompt-textarea') as HTMLTextAreaElement | null
     expect(el?.value ?? '').not.toBe('')
   })
-  return document.querySelector('.assistant-prompt-textarea') as HTMLTextAreaElement
+  const editor = document.querySelector('.assistant-prompt-textarea') as HTMLTextAreaElement
+  const panel = editor.closest('details')!
+  expect(panel.open).toBe(false)
+  await userEvent.click(panel.querySelector('summary')!)
+  return editor
 }
 
 function saveButton() {

@@ -82,6 +82,7 @@ import type {
   FidelityEvolution,
   FidelityKpis,
   FidelityLots,
+  GlobalFilters,
   InvestmentConnection,
   InvestmentPlugin,
   InvestmentPortfolio,
@@ -265,17 +266,19 @@ export function useByMerchant(params?: SummaryParams): UseQueryResult<MerchantSu
   })
 }
 
-export function useByMonth(params?: MonthSummaryParams): UseQueryResult<MonthSummary[]> {
+export function useByMonth(params?: MonthSummaryParams, options?: QueryOptions): UseQueryResult<MonthSummary[]> {
   return useQuery({
     queryKey: queryKeys.byMonth(params),
     queryFn: () => getByMonth(params),
+    enabled: options?.enabled,
   })
 }
 
-export function useByDay(params?: MonthSummaryParams): UseQueryResult<DaySummary[]> {
+export function useByDay(params?: MonthSummaryParams, options?: QueryOptions): UseQueryResult<DaySummary[]> {
   return useQuery({
     queryKey: queryKeys.byDay(params),
     queryFn: () => getByDay(params),
+    enabled: options?.enabled,
   })
 }
 
@@ -295,6 +298,14 @@ export function useOverviewMonths(): UseQueryResult<SummaryMonths> {
 }
 
 // ── Transactions ─────────────────────────────────────────────────────────────
+
+export function firstLedgerPage(filters: GlobalFilters) {
+  const { from, to, account_id, category_id, tags, flow, merchant, day } = filters
+  return {
+    from, to, account_id, category_id, tags: tags.length ? tags : undefined, flow, merchant, day,
+    sort: 'date', order: 'desc', limit: 10, offset: 0,
+  } satisfies TransactionsParams
+}
 
 export function useTransactions(params: TransactionsParams): UseQueryResult<TransactionPage> {
   return useQuery({

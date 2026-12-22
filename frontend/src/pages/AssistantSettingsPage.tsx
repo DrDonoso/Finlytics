@@ -238,60 +238,6 @@ function AssistantSettingsForm({ settings }: { settings: AssistantSettings }) {
         <p className="appearance-hint">{t.assistantInstructionsCoreNote}</p>
       </div>
 
-      {/* ── System prompt ───────────────────────────────────── */}
-      <div className="appearance-section">
-        <div className="assistant-prompt-header">
-          <div>
-            <p className="appearance-label">{t.assistantPromptLabel}</p>
-            <p className="appearance-hint">{t.assistantPromptHint}</p>
-          </div>
-          <button
-            type="button"
-            className="assistant-restore-btn"
-            onClick={restoreDefaultPrompt}
-            disabled={promptIsDefault}
-          >
-            {t.assistantPromptRestore}
-          </button>
-        </div>
-
-        <textarea
-          className="assistant-settings-textarea assistant-prompt-textarea"
-          value={systemPrompt}
-          onChange={e => setSystemPrompt(e.target.value)}
-          rows={18}
-          spellCheck={false}
-          aria-label={t.assistantPromptLabel}
-        />
-
-        <p className={`assistant-char-count${promptOverLimit ? ' over' : ''}`}>
-          {systemPrompt.length} / {maxPromptChars}
-          {promptIsDefault && ` · ${t.assistantPromptIsDefault}`}
-        </p>
-
-        {missingPlaceholder && (
-          <p className="assistant-prompt-error" role="alert">
-            {t.assistantPromptPlaceholderMissing}
-          </p>
-        )}
-
-        {droppedSafety.length > 0 && (
-          <div className="assistant-prompt-warning" role="status">
-            <p className="assistant-prompt-warning-title">
-              {t.assistantPromptSafetyTitle}
-            </p>
-            <ul className="assistant-prompt-warning-list">
-              {droppedSafety.map(key => (
-                <li key={key}>{t.assistantPromptSafetyItem(key)}</li>
-              ))}
-            </ul>
-            <p className="assistant-prompt-warning-note">
-              {t.assistantPromptSafetyNote}
-            </p>
-          </div>
-        )}
-      </div>
-
       {/* ── Limits ──────────────────────────────────────────── */}
       <div className="appearance-section">
         <div>
@@ -341,6 +287,43 @@ function AssistantSettingsForm({ settings }: { settings: AssistantSettings }) {
         <p className="appearance-hint">{t.assistantLimitsInheritHint}</p>
         <p className="appearance-hint assistant-budget-note">{t.assistantBudgetNote}</p>
       </div>
+
+      <details className="advanced-settings">
+        <summary>{t.advancedAssistant}</summary>
+        <div className="appearance-section">
+          <div className="assistant-prompt-header">
+            <div>
+              <p className="appearance-label">{t.assistantPromptLabel}</p>
+              <p className="appearance-hint">{t.assistantPromptHint}</p>
+            </div>
+            <button type="button" className="assistant-restore-btn" onClick={restoreDefaultPrompt} disabled={promptIsDefault}>
+              {t.assistantPromptRestore}
+            </button>
+          </div>
+          <textarea
+            className="assistant-settings-textarea assistant-prompt-textarea"
+            value={systemPrompt}
+            onChange={e => setSystemPrompt(e.target.value)}
+            rows={18}
+            spellCheck={false}
+            aria-label={t.assistantPromptLabel}
+          />
+        </div>
+      </details>
+      <p className={`assistant-char-count${promptOverLimit ? ' over' : ''}`}>
+        {systemPrompt.length} / {maxPromptChars}
+        {promptIsDefault && ` · ${t.assistantPromptIsDefault}`}
+      </p>
+      {missingPlaceholder && <p className="assistant-prompt-error" role="alert">{t.assistantPromptPlaceholderMissing}</p>}
+      {droppedSafety.length > 0 && (
+        <div className="assistant-prompt-warning" role="status">
+          <p className="assistant-prompt-warning-title">{t.assistantPromptSafetyTitle}</p>
+          <ul className="assistant-prompt-warning-list">
+            {droppedSafety.map(key => <li key={key}>{t.assistantPromptSafetyItem(key)}</li>)}
+          </ul>
+          <p className="assistant-prompt-warning-note">{t.assistantPromptSafetyNote}</p>
+        </div>
+      )}
 
       <div className="assistant-settings-actions">
         <button

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router'
 import type { Account, AccountCreatePayload } from '../api/types'
 import { deleteAccount, patchAccount, createAccount } from '../api/client'
 import { useAccounts, queryKeys } from '../api/queries'
@@ -30,7 +31,14 @@ export default function AccountsPage() {
   const [editName,   setEditName]   = useState('')
   const [editSaving, setEditSaving] = useState(false)
 
-  const [createOpen, setCreateOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const createOpen = params.get('create') === '1'
+  function setCreateOpen(open: boolean) {
+    const next = new URLSearchParams(params)
+    if (open) next.set('create', '1')
+    else next.delete('create')
+    setParams(next, { replace: true })
+  }
 
   async function handleDeleteConfirm() {
     if (!deleteTarget) return
@@ -66,6 +74,9 @@ export default function AccountsPage() {
   function handleCreateSuccess(account: Account) {
     setCreateOpen(false)
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts })
+    void queryClient.invalidateQueries({ queryKey: ['summary'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+    void queryClient.invalidateQueries({ queryKey: ['statements'] })
     showToast(t.accountsCreateToast(account.name))
   }
 

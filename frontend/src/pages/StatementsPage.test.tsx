@@ -16,6 +16,8 @@ import { langLocale } from '../i18n'
 import es from '../i18n/es'
 
 const client = vi.hoisted(() => ({
+  deleteStatementMonth: vi.fn(),
+  downloadStatementOriginal: vi.fn(),
   getAccounts: vi.fn(),
   getCategories: vi.fn(),
   getTags: vi.fn(),
@@ -82,6 +84,33 @@ beforeEach(() => {
 })
 
 describe('StatementsPage month selection', () => {
+  it('reports a failed original download only for the month that requested it', async () => {
+    serveMonths(MAY_AND_APRIL)
+    client.getStatementOriginals.mockResolvedValue([{ import_run_id: 7, source_filename: 'may.pdf' }])
+    client.downloadStatementOriginal.mockRejectedValue(new TypeError())
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: es.stmtsDownloadOriginal }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(es.statementsDownloadError)
+    expect(client.downloadStatementOriginal).toHaveBeenCalledExactlyOnceWith(7, 'may.pdf')
+    fireEvent.click(screen.getByRole('button', { name: es.stmtsPrev }))
+    expect(screen.queryByText(es.statementsDownloadError)).not.toBeInTheDocument()
+  })
+
+  it('confirms the selected account and all rows, then reports an interrupted deletion', async () => {
+    serveMonths([{ year: 2024, month: 5, count: 4 }])
+    client.getAccounts.mockResolvedValue([{ id: 1, name: 'Savings' }, { id: 2, name: 'Main' }])
+    client.deleteStatementMonth.mockRejectedValue(new TypeError())
+    renderPage()
+    fireEvent.change(await screen.findByLabelText(es.filterAccount), { target: { value: '2' } })
+    fireEvent.click(await screen.findByRole('button', { name: es.stmtsDeleteMonth }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Main')
+    expect(screen.getByRole('button', { name: es.modalBtnCancel })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: es.statementsDeleteCount(4) }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(es.statementsDeleteError)
+    expect(screen.getByRole('button', { name: es.statementsDeleteCount(4) })).toBeDisabled()
+    expect(client.deleteStatementMonth).toHaveBeenCalledExactlyOnceWith(2024, 5, 2)
+  })
+
   it('lands on the newest month with statements', async () => {
     serveMonths(MAY_AND_APRIL)
     renderPage()

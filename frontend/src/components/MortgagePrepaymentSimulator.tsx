@@ -1,14 +1,14 @@
 import { useId, useState } from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
-import type { MortgageSimulation, PrepaymentMode } from '../api/types'
+import type { MortgageSimulation, MortgageSimulationRequest, PrepaymentMode } from '../api/types'
 import { simulateMortgagePrepayment, createMortgagePrepayment } from '../api/client'
 import { errorMessage } from '../api/errors'
 import Modal from './Modal'
 import { IconAlert, IconClose } from './icons'
 import DatePicker from './DatePicker'
 import { IS_DEMO } from '../demo/config'
-import { useT } from '../i18n'
-import { Percent, Private } from './Money'
+import { formatDate, useT } from '../i18n'
+import Money, { Percent } from './Money'
 import { todayIso } from '../utils/dates'
 import NumericInput from './NumericInput'
 import { isBlank, isMalformed, parseAmount, parseDecimal, parseOptional, parseOr } from '../utils/parseNumber'
@@ -34,13 +34,18 @@ function mergeCurves(sim: MortgageSimulation) {
 }
 
 export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApplied }: Props) {
-  const { t, formatCurrency, formatCompactCurrency } = useT()
+  const { t, lang, formatCurrency, formatCompactCurrency, formatPercent } = useT()
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayIso)
   const [mode, setMode] = useState<PrepaymentMode>('reduce_term')
   const [fee, setFee] = useState('0')
   const [altReturn, setAltReturn] = useState('')
-  const [result, setResult] = useState<MortgageSimulation | null>(null)
+  const [calculation, setCalculation] = useState<{
+    request: MortgageSimulationRequest
+    result: MortgageSimulation
+  } | null>(null)
+  const [changed, setChanged] = useState(false)
+  const result = calculation?.result
   const [loading, setLoading] = useState(false)
   const [applying, setApplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,28 +55,34 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
   const feeValue = parseOr(fee, parseAmount, 0)
   const altValue = parseOptional(altReturn, parseDecimal)
   const altInvalid = isMalformed(altReturn, parseDecimal)
-  const canRun = amountValue > 0 && date !== '' && Number.isFinite(feeValue) && !altInvalid
+  const canRun = amountValue > 0 && date !== '' && Number.isFinite(feeValue) && feeValue >= 0 && !altInvalid
 
   const amountError = isBlank(amount)
     ? null
     : !Number.isFinite(amountValue)
       ? t.formInvalidNumber
       : amountValue <= 0 ? t.formPositiveNumber : null
-  const feeError = isMalformed(fee, parseAmount) ? t.formInvalidNumber : null
+  const feeError = isMalformed(fee, parseAmount) || feeValue < 0 ? t.formInvalidNumber : null
   const altError = altInvalid ? t.formInvalidNumber : null
 
+  function edit<T>(set: (value: T) => void, value: T) {
+    if (loading || applying) return
+    if (calculation) setChanged(true)
+    setCalculation(null)
+    setError(null)
+    set(value)
+  }
+
   async function run() {
+    if (!canRun || loading || applying) return
+    const request = { amount: amountValue, payment_date: date, mode, fee: feeValue, alt_return_pct: altValue }
     setLoading(true)
     setError(null)
+    setCalculation(null)
     try {
-      const sim = await simulateMortgagePrepayment(mortgageId, {
-        amount: amountValue,
-        payment_date: date,
-        mode,
-        fee: feeValue,
-        alt_return_pct: altValue,
-      })
-      setResult(sim)
+      const sim = await simulateMortgagePrepayment(mortgageId, request)
+      setCalculation({ request, result: sim })
+      setChanged(false)
     } catch (e) {
       setError(errorMessage(e, t))
     }
@@ -79,15 +90,12 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
   }
 
   async function apply() {
+    if (!calculation || applying || loading || !canRun) return
+    const { alt_return_pct: _scenarioOnly, ...payment } = calculation.request
     setApplying(true)
     setError(null)
     try {
-      await createMortgagePrepayment(mortgageId, {
-        amount: amountValue,
-        payment_date: date,
-        mode,
-        fee: feeValue,
-      })
+      await createMortgagePrepayment(mortgageId, payment)
       onApplied()
     } catch (e) {
       setError(errorMessage(e, t))
@@ -107,49 +115,52 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
         <div className="modal-body">
           <p className="form-hint">{t.mortgageSimulatorIntro}</p>
 
+          <fieldset className="simulation-fields" disabled={loading || applying}>
           <div className="mortgage-form__grid">
             <div className="form-group">
-              <label htmlFor="sim-amount">{t.mortgageSimAmount}</label>
-              <NumericInput id="sim-amount" value={amount} onChange={setAmount} error={amountError} />
+              <label htmlFor="sim-amount" className="amount-label">{t.mortgageSimAmount}</label>
+              <NumericInput id="sim-amount" value={amount} onChange={v => edit(setAmount, v)} error={amountError} />
             </div>
             <div className="form-group">
               <label htmlFor="sim-date">{t.mortgageSimDate}</label>
-              <DatePicker value={date} onChange={setDate} ariaLabel={t.mortgageSimDate} />
+              <DatePicker id="sim-date" value={date} onChange={v => edit(setDate, v)} ariaLabel={t.mortgageSimDate} />
             </div>
             <div className="form-group">
-              <label htmlFor="sim-fee">{t.mortgageSimFee}</label>
-              <NumericInput id="sim-fee" value={fee} onChange={setFee} error={feeError} />
+              <label htmlFor="sim-fee">{t.mortgageSimFee} (€)</label>
+              <NumericInput id="sim-fee" value={fee} onChange={v => edit(setFee, v)} error={feeError} />
             </div>
             <div className="form-group">
-              <label htmlFor="sim-alt">{t.mortgageSimAltReturn}</label>
-              <NumericInput id="sim-alt" value={altReturn} onChange={setAltReturn} error={altError} placeholder="4" />
+              <label htmlFor="sim-alt">{t.mortgageSimAltReturn} (%)</label>
+              <NumericInput id="sim-alt" value={altReturn} onChange={v => edit(setAltReturn, v)} error={altError} placeholder="4" />
               <span className="form-hint">{t.mortgageSimAltReturnInfo}</span>
             </div>
           </div>
 
           <div className="form-group">
-            <label>{t.mortgageSimMode}</label>
-            <div className="theme-segmented">
+            <span>{t.mortgageSimMode}</span>
+            <div className="theme-segmented" role="group" aria-label={t.mortgageSimMode}>
               <button
                 type="button"
                 className={`theme-seg-btn${mode === 'reduce_term' ? ' active' : ''}`}
-                onClick={() => setMode('reduce_term')}
+                onClick={() => { if (mode !== 'reduce_term') edit(setMode, 'reduce_term') }}
                 aria-pressed={mode === 'reduce_term'}
               >{t.mortgageModeReduceTerm}</button>
               <button
                 type="button"
                 className={`theme-seg-btn${mode === 'reduce_payment' ? ' active' : ''}`}
-                onClick={() => setMode('reduce_payment')}
+                onClick={() => { if (mode !== 'reduce_payment') edit(setMode, 'reduce_payment') }}
                 aria-pressed={mode === 'reduce_payment'}
               >{t.mortgageModeReducePayment}</button>
             </div>
           </div>
 
-          <button type="button" className="btn-primary" onClick={run} disabled={!canRun || loading}>
-            {loading ? t.loading : t.mortgageSimRun}
+          <button type="button" className="btn-primary" onClick={run} disabled={!canRun || loading || applying}>
+            {loading ? t.loading : changed ? t.mortgageSimRecalculate : t.mortgageSimRun}
           </button>
+          </fieldset>
+          {changed && !loading && <p className="form-hint" role="status">{t.mortgageSimChanged}</p>}
 
-          {error && <div className="state-box error"><IconAlert size={26} className="icon" /><span>{error}</span></div>}
+          {error && <div role="alert" className="state-box error"><IconAlert size={26} className="icon" /><span>{error}</span></div>}
 
           {result && (
             <>
@@ -186,8 +197,8 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
                   </tr>
                   <tr className="cat-row">
                     <td className="cat-td-name">{t.mortgageKpiEndDate}</td>
-                    <td className="cat-td-num">{result.before.end_date ?? '—'}</td>
-                    <td className="cat-td-num">{result.after.end_date ?? '—'}</td>
+                    <td className="cat-td-num">{result.before.end_date ? formatDate(result.before.end_date, lang) : '—'}</td>
+                    <td className="cat-td-num">{result.after.end_date ? formatDate(result.after.end_date, lang) : '—'}</td>
                   </tr>
                   <tr className="cat-row">
                     <td className="cat-td-name">{t.mortgageKpiTotalInterest}</td>
@@ -197,22 +208,25 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
                 </tbody>
               </table>
 
-              {result.alternative_gain != null && (
-                <div className={`mortgage-sim__verdict${result.worth_it ? ' positive' : ' negative'}`}>
-                  <strong>{result.worth_it ? t.mortgageSimWorthIt : t.mortgageSimNotWorthIt}</strong>
-                  <span>
-                    {t.mortgageSimNetSaving}: <Private>{formatCurrency(result.net_saving)}</Private> · {t.mortgageSimAlternative}: <Private>{formatCurrency(result.alternative_gain)}</Private>
-                  </span>
-                </div>
-              )}
+              <div className="mortgage-sim__verdict">
+                <span>{t.mortgageSimFee}: <Money value={result.fee} /> · {t.mortgageSimNetSaving}: <Money value={result.net_saving} /></span>
+                {result.alternative_gain != null && altValue != null && result.after.end_date && (
+                  <>
+                    <span>{t.mortgageScenario(formatPercent(altValue, { decimals: 2 }), formatDate(date, lang), formatDate(result.after.end_date, lang))}</span>
+                    <span>{t.mortgageSimAlternative}: <Money value={result.alternative_gain} /></span>
+                    <strong>{t.mortgageDifference}: <Money signed value={result.net_saving - result.alternative_gain} /></strong>
+                  </>
+                )}
+              </div>
 
               <div className="mortgage-sim__chart">
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={curves}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={40} />
+                    <XAxis dataKey="date" tickFormatter={v => formatDate(v, lang)} tick={{ fontSize: 12 }} minTickGap={40} />
                     <YAxis tick={{ fontSize: 11 }} width="auto" tickFormatter={v => formatCompactCurrency(Number(v))} />
                     <Tooltip
+                      labelFormatter={v => formatDate(String(v), lang)}
                       contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 }}
                       formatter={value => formatCurrency(Number(value))}
                     />
@@ -233,7 +247,7 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
           {/* Simulating is read-only, but recording the prepayment is a write the
               demo does not accept. */}
           {!IS_DEMO && (
-            <button type="button" className="btn-primary" onClick={apply} disabled={!result || applying}>
+            <button type="button" className="btn-primary" onClick={apply} disabled={!result || applying || loading || !canRun}>
               {t.mortgageSimApply}
             </button>
           )}

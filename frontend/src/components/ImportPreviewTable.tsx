@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { Account, Category, Tag, ImportTransaction, ImportQualityRowFlag } from '../api/types'
-import { useT, categoryLabel } from '../i18n'
+import type { Category, Tag, ImportTransaction, ImportQualityRowFlag } from '../api/types'
+import { useT, categoryLabel, formatDate } from '../i18n'
+import Money, { Private } from './Money'
+import InfoTip from './InfoTip'
 import DateInput from './DateInput'
 import TagTypeahead from './TagTypeahead'
 import PreviewTypeahead, { type PreviewTypeaheadOption } from './PreviewTypeahead'
 import type { LiveImportQuality } from './importQuality'
-import { IconAlert, IconInfo, IconSettings, IconClose, IconLink } from './icons'
+import { IconAlert, IconChevronDown, IconInfo, IconSettings, IconClose, IconLink } from './icons'
 import { parseAmount } from '../utils/parseNumber'
 
 export type EditRow = ImportTransaction & {
@@ -18,7 +20,6 @@ export type EditRow = ImportTransaction & {
 
 interface Props {
   rows: EditRow[]
-  accounts: Account[]
   categories: Category[]
   allTags: Tag[]
   suggestedColors: Record<string, string>
@@ -28,6 +29,28 @@ interface Props {
   onCreateRule: (row: EditRow) => void
   showYearWarning?: boolean
   liveQuality: LiveImportQuality
+}
+
+export function ImportTotals({ rows, label }: { rows: EditRow[]; label: string }) {
+  const { t } = useT()
+  const totals = new Map<string, { income: number; expenses: number }>()
+  for (const row of rows) {
+    const total = totals.get(row.currency) ?? { income: 0, expenses: 0 }
+    if (row.amount < 0) total.expenses -= row.amount
+    else total.income += row.amount
+    totals.set(row.currency, total)
+  }
+  return (
+    <div className="import-totals">
+      <strong>{label}</strong>
+      {Array.from(totals, ([currency, total]) => (
+        <span key={currency}>
+          {t.previewTotalExpenses}: <Money className="expense" value={total.expenses} currency={currency} />
+          {' · '}{t.previewTotalIncome}: <Money className="income" value={total.income} currency={currency} />
+        </span>
+      ))}
+    </div>
+  )
 }
 
 // The sign select reads 0 as negative, so committing an empty or zero value
@@ -70,12 +93,13 @@ function AmountCellInput({ amount, color, label, onCommit }: {
 }
 
 export default function ImportPreviewTable({
-  rows, accounts, categories, allTags, suggestedColors,
+  rows, categories, allTags, suggestedColors,
   onUpdateRow, onDeleteRow, onAddBlankRow, onCreateRule,
   showYearWarning = false, liveQuality,
 }: Props) {
-  const { t, lang, formatCurrency, formatPercent } = useT()
+  const { t, lang, formatNumber, formatPercent } = useT()
   const [flaggedOnly, setFlaggedOnly] = useState(false)
+  const [expanded, setExpanded] = useState<number | null>(null)
   const [focusedRowKey, setFocusedRowKey] = useState<number | null>(null)
 
   const flaggedRowCount = liveQuality.flaggedRowKeys.size
@@ -93,17 +117,11 @@ export default function ImportPreviewTable({
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
         {flags.map(flag => {
           const title = `${signalLabel(flag.code)} — ${signalMessage(flag.code)}`
-          const color = flag.severity === 'error' ? 'var(--expense)' : flag.severity === 'warning' ? '#b45309' : 'var(--text-muted)'
+          const color = flag.severity === 'error' ? 'var(--expense)' : flag.severity === 'warning' ? 'var(--warning-text)' : 'var(--text-muted)'
           return (
-            <span
-              key={flag.code}
-              className="import-dup-badge"
-              title={title}
-              aria-label={title}
-              style={{ color, borderColor: color }}
-            >
-              {severityMark(flag.severity)}
-            </span>
+            <InfoTip key={flag.code} text={title}>
+              <span className="import-dup-badge" style={{ color, borderColor: color }}>{severityMark(flag.severity)}</span>
+            </InfoTip>
           )
         })}
       </div>
@@ -169,14 +187,13 @@ export default function ImportPreviewTable({
   const hasLowConf = rows.some(r =>
     (liveQuality.rowFlagsByKey.get(r._key) ?? []).some(flag => flag.code === 'low_confidence_category')
   )
-  const accountOptions = useMemo(() => accounts.map(a => ({ value: a.name })), [accounts])
   const merchantOptions = useMemo(() => distinctMerchants.map(m => ({ value: m })), [distinctMerchants])
 
   return (
     <div>
       <div style={{ marginBottom: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="btn-outline" onClick={onAddBlankRow}>{t.modalAddRow}</button>
-        {flaggedRowCount > 0 && (
+        {(flaggedOnly || flaggedRowCount > 0) && (
           <button
             type="button"
             className="btn-outline"
@@ -199,16 +216,17 @@ export default function ImportPreviewTable({
         </div>
       )}
 
-      <div className="preview-table-wrap">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scroll wide editable rows by keyboard */}
+      <section className="preview-table-wrap" tabIndex={0} aria-label={t.importReviewStep}>
         <table className="preview-table">
           <thead>
             <tr>
+              <th className="preview-compact">{t.importRowDetails}</th>
               <th>{t.previewColDate}</th>
               <th>{t.previewColDesc}</th>
               <th>{t.colMerchant}</th>
               <th>{t.previewColAmount}</th>
               <th>{t.previewColCategory}</th>
-              <th>{t.previewColAccount}</th>
               <th>{t.previewColTags}</th>
               <th>{t.previewColConf}</th>
               <th><span className="sr-only">{t.tableColActions}</span></th>
@@ -232,6 +250,7 @@ export default function ImportPreviewTable({
                 <tr
                   key={row._key}
                   className={rowClass || undefined}
+                  data-expanded={expanded === row._key}
                   onFocus={() => setFocusedRowKey(row._key)}
                   onBlur={e => {
                     const nextFocus = e.relatedTarget
@@ -240,7 +259,20 @@ export default function ImportPreviewTable({
                     }
                   }}
                 >
-                  <td>
+                  <td className="preview-compact">
+                    <button type="button" className="preview-disclosure" aria-expanded={expanded === row._key}
+                      onClick={() => setExpanded(expanded === row._key ? null : row._key)}>
+                      <span>
+                        {row.description || t.importRowDetails}
+                        <small>{formatDate(row.transaction_date, lang)} · {getPreviewCategoryLabel(row.category)}</small>
+                        {isDuplicate && <small>{t.importDuplicateBadge}</small>}
+                        {rowFlags.map(flag => <small key={flag.code}>{signalLabel(flag.code)}</small>)}
+                      </span>
+                      <Private>{formatNumber(row.amount, { decimals: 2 })} {row.currency}</Private>
+                      <IconChevronDown size={17} />
+                    </button>
+                  </td>
+                  <td data-label={t.previewColDate}>
                     <DateInput
                       className="cell-input cell-date"
                       ariaLabel={t.previewColDate}
@@ -250,7 +282,7 @@ export default function ImportPreviewTable({
                     />
                     {flagBadges(row, 'transaction_date')}
                   </td>
-                  <td>
+                  <td data-label={t.previewColDesc}>
                     <input
                       type="text"
                       className="cell-input cell-desc"
@@ -284,7 +316,7 @@ export default function ImportPreviewTable({
                     )}
                     {flagBadges(row, 'description')}
                   </td>
-                  <td>
+                  <td data-label={t.colMerchant}>
                     <PreviewTypeahead
                       value={row.merchant ?? ''}
                       options={merchantOptions}
@@ -295,7 +327,7 @@ export default function ImportPreviewTable({
                     />
                     {flagBadges(row, 'merchant')}
                   </td>
-                  <td>
+                  <td data-label={`${t.previewColAmount} (${row.currency})`}>
                     <div className="amount-cell">
                       <select
                         className="cell-sign"
@@ -319,7 +351,7 @@ export default function ImportPreviewTable({
                     </div>
                     {flagBadges(row, 'amount')}
                   </td>
-                  <td>
+                  <td data-label={t.previewColCategory}>
                     <div className="category-cell-wrap">
                       <PreviewTypeahead
                         value={row.category}
@@ -342,17 +374,7 @@ export default function ImportPreviewTable({
                       )}
                     </div>
                   </td>
-                  <td>
-                    <PreviewTypeahead
-                      value={row.account_ref}
-                      options={accountOptions}
-                      className="cell-account"
-                      ariaLabel={t.previewColAccount}
-                      onChange={value => onUpdateRow(row._key, { account_ref: value })}
-                    />
-                    {flagBadges(row, 'account_ref')}
-                  </td>
-                  <td>
+                  <td data-label={t.previewColTags}>
                     <TagTypeahead
                       tags={row.tags}
                       availableTags={allTags}
@@ -363,7 +385,7 @@ export default function ImportPreviewTable({
                       ariaLabel={t.previewColTags}
                     />
                   </td>
-                  <td>
+                  <td data-label={t.previewColConf}>
                     {row.category_confidence !== null ? (
                       <span className={`conf-badge ${lowConf ? 'conf-low' : 'conf-ok'}`}>
                         {formatPercent(row.category_confidence, { unit: 'fraction', decimals: 0 })}
@@ -391,17 +413,8 @@ export default function ImportPreviewTable({
             })}
           </tbody>
         </table>
-      </div>
-
-      <div style={{ marginTop: 12, fontSize: 12, color: 'var(--text-muted)' }}>
-        {t.previewTotalExpenses}: <strong className="private" style={{ color: 'var(--expense)' }}>
-          {formatCurrency(visibleRows.filter(r => r.amount < 0).reduce((s, r) => s + Math.abs(r.amount), 0))}
-        </strong>
-        &nbsp;·&nbsp;
-        {t.previewTotalIncome}: <strong className="private" style={{ color: 'var(--income)' }}>
-          {formatCurrency(visibleRows.filter(r => r.amount > 0).reduce((s, r) => s + r.amount, 0))}
-        </strong>
-      </div>
+      </section>
+      <ImportTotals rows={visibleRows} label={t.importVisible(visibleRows.length, rows.length)} />
     </div>
   )
 }

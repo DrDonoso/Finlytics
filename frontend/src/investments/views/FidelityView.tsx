@@ -1,6 +1,4 @@
 import { useState, useMemo, useRef } from 'react'
-import type { FocusEvent, MouseEvent } from 'react'
-import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -24,6 +22,7 @@ import SortableTh from '../../components/SortableTh'
 import Money, { Percent, Private } from '../../components/Money'
 import Modelo720Banner from '../../components/Modelo720Banner'
 import CardHeader from '../../components/CardHeader'
+import InfoTip from '../../components/InfoTip'
 import Modal from '../../components/Modal'
 import { useToday } from '../../hooks/useToday'
 
@@ -67,36 +66,18 @@ type LotsSortCol = 'date' | 'source' | 'shares' | 'costPerShare' | 'totalCost' |
 const LOTS_PAGE_SIZE = 15
 const NO_LOTS: FidelityLot[] = []
 
-interface Tip { text: string; x: number; y: number }
-
 function compareCost(a: number | null, b: number | null, direction: number): number {
   if (a === null) return b === null ? 0 : 1
   if (b === null) return -1
   return direction * (a - b)
 }
 
-function SourceBadge({ source, onTip }: { source: string; onTip: (tip: Tip | null) => void }) {
+function SourceBadge({ source }: { source: string }) {
   const { t } = useT()
-  const show = (e: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    onTip({
-      text: source === 'SP' ? t.fidelitySourceSpTooltip : t.fidelitySourceDoTooltip,
-      x: r.left + r.width / 2,
-      y: r.top,
-    })
-  }
   return (
-    <span
-      className={`fid-source-badge fid-source-badge--${source.toLowerCase()}`}
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tooltip trigger: focus is how keyboard users reveal the explanation
-      tabIndex={0}
-      onMouseEnter={show}
-      onFocus={show}
-      onMouseLeave={() => onTip(null)}
-      onBlur={() => onTip(null)}
-    >
-      {source}
-    </span>
+    <InfoTip text={source === 'SP' ? t.fidelitySourceSpTooltip : t.fidelitySourceDoTooltip}>
+      <span className={`fid-source-badge fid-source-badge--${source.toLowerCase()}`}>{source}</span>
+    </InfoTip>
   )
 }
 
@@ -124,8 +105,7 @@ export default function FidelityView() {
   const [lotsSortDir, setLotsSortDir] = useState<'asc' | 'desc'>('desc')
   const [lotsPage,    setLotsPage]    = useState(0)
 
-  // ── Tooltip portal (same pattern as IndexaView) ───────────────────────────
-  const [openTip, setOpenTip] = useState<Tip | null>(null)
+  const [allColumns, setAllColumns] = useState(false)
 
   // ── Evolution chart state ──────────────────────────────────────────────────
   const [evPeriod, setEvPeriod] = useState<EvolutionPeriod>('All')
@@ -292,7 +272,6 @@ export default function FidelityView() {
   }
 
   function openImport() {
-    setOpenTip(null)
     resetImport()
     setSearchParams(params => {
       const next = new URLSearchParams(params)
@@ -302,7 +281,6 @@ export default function FidelityView() {
   }
 
   function closeImport() {
-    setOpenTip(null)
     setSearchParams(params => {
       const next = new URLSearchParams(params)
       next.delete('import')
@@ -380,34 +358,6 @@ export default function FidelityView() {
 
   const isEmpty = lots.length === 0 && kpis === null
   const importBusy = wizStep === 'confirming' || importLoading
-  const tooltip = openTip && (
-    <div
-      role="tooltip"
-      style={{
-        position: 'fixed',
-        left: openTip.x,
-        top: openTip.y - 10,
-        transform: 'translate(-50%, -100%)',
-        zIndex: 4000,
-        pointerEvents: 'none',
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: '8px',
-        boxShadow: '0 4px 16px rgba(0,0,0,0.16)',
-        padding: '10px 12px',
-        maxWidth: '240px',
-        width: 'max-content',
-        fontSize: '12px',
-        lineHeight: 1.5,
-        color: 'var(--text-muted)',
-        textAlign: 'left',
-        fontWeight: 400,
-        whiteSpace: 'normal',
-      }}
-    >
-      {openTip.text}
-    </div>
-  )
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
@@ -509,6 +459,7 @@ export default function FidelityView() {
               {kpis?.cost_basis_usd != null && (
                 <div className="kpi-sub">
                   {t.fidelityCostBasisOriginal}: <Money value={kpis.cost_basis_usd} currency="USD" />
+                  {kpis.usd_eur_rate != null && kpis.last_price_date && <div>{t.fidelityAsOf(formatDDMMYYYY(kpis.last_price_date))}</div>}
                 </div>
               )}
             </div>
@@ -674,10 +625,14 @@ export default function FidelityView() {
           </div>
 
           {/* ── Lots table ── */}
-          <div className="card inv-holdings-card">
+          <div className="card inv-holdings-card responsive-holdings">
             <CardHeader
               title={t.fidelityTitle}
-              action={<span className="kpi-sub">{t.fidelityKpiSharesSub(lots.length)}</span>}
+              action={<>
+                <span className="kpi-sub">{t.fidelityKpiSharesSub(lots.length)}</span>
+                <button type="button" className="card-link column-toggle" aria-expanded={allColumns}
+                  onClick={() => setAllColumns(!allColumns)}>{allColumns ? t.showLess : t.tableMore}</button>
+              </>}
             />
             {lots.length === 0 ? (
               <div className="state-box">
@@ -685,18 +640,19 @@ export default function FidelityView() {
                 <span>{t.noDataPeriod}</span>
               </div>
             ) : (
-              <div className="inv-holdings-table-wrap">
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- allow keyboard scrolling of extra lot columns
+              <section className={`inv-holdings-table-wrap${allColumns ? ' all-columns' : ''}`} tabIndex={0} aria-label={t.fidelityTitle}>
                 <table className="inv-holdings-table">
                   <thead>
                     <tr>
                       {lotsHeader('date', t.fidelityColDate)}
+                      {lotsHeader('currentValue', t.fidelityColCurrentValue)}
+                      {lotsHeader('gain', t.fidelityColGain)}
+                      {lotsHeader('gainPct', t.fidelityColGainPct)}
                       {lotsHeader('source', t.fidelityColSource)}
                       {lotsHeader('shares', t.fidelityColShares)}
                       {lotsHeader('costPerShare', t.fidelityColCostPerShare)}
                       {lotsHeader('totalCost', t.fidelityColTotalCost)}
-                      {lotsHeader('currentValue', t.fidelityColCurrentValue)}
-                      {lotsHeader('gain', t.fidelityColGain)}
-                      {lotsHeader('gainPct', t.fidelityColGainPct)}
                     </tr>
                   </thead>
                   <tbody>
@@ -708,15 +664,6 @@ export default function FidelityView() {
                       return (
                         <tr key={lot.id}>
                           <td>{formatDDMMYYYY(lot.purchase_date)}</td>
-                          <td><SourceBadge source={lot.share_source} onTip={setOpenTip} /></td>
-                          <td className="inv-td-num">
-                            <Private>{new Intl.NumberFormat(locale, {
-                              minimumFractionDigits: 3,
-                              maximumFractionDigits: 3,
-                            }).format(lot.shares)}</Private>
-                          </td>
-                          <td className="inv-td-num"><Money value={lot.cost_basis_per_share_eur} /></td>
-                          <td className="inv-td-num"><Money value={lot.cost_basis_total_eur} /></td>
                           <td className="inv-td-num">
                             {lot.current_value_eur != null ? <Money value={lot.current_value_eur} /> : '—'}
                           </td>
@@ -728,6 +675,12 @@ export default function FidelityView() {
                           <td className={`inv-td-num ${gainCls}`}>
                             <Percent value={lot.gain_loss_pct} signed decimals={2} />
                           </td>
+                          <td><SourceBadge source={lot.share_source} /></td>
+                          <td className="inv-td-num">
+                            <Private>{formatNumber(lot.shares, { decimals: 3 })}</Private>
+                          </td>
+                          <td className="inv-td-num"><Money value={lot.cost_basis_per_share_eur} /></td>
+                          <td className="inv-td-num"><Money value={lot.cost_basis_total_eur} /></td>
                         </tr>
                       )
                     })}
@@ -748,7 +701,7 @@ export default function FidelityView() {
                     >{t.tableNext} <IconArrowRight size={14} /></button>
                   </div>
                 )}
-              </div>
+              </section>
             )}
           </div>
 
@@ -838,7 +791,7 @@ export default function FidelityView() {
                             // eslint-disable-next-line react/no-array-index-key -- one file may legitimately hold identical lots, so no field identifies a row; the preview never reorders
                             <tr key={i}>
                               <td>{formatDDMMYYYY(lot.purchase_date)}</td>
-                              <td><SourceBadge source={lot.share_source} onTip={setOpenTip} /></td>
+                              <td><SourceBadge source={lot.share_source} /></td>
                               <td className="inv-td-num">
                                 <Private>{new Intl.NumberFormat(locale, {
                                   minimumFractionDigits: 3,
@@ -917,11 +870,8 @@ export default function FidelityView() {
               )}
             </div>
 
-          {tooltip}
         </Modal>
       )}
-
-      {!importOpen && tooltip && createPortal(tooltip, document.body)}
 
     </main>
   )

@@ -1,12 +1,16 @@
 import { useState, useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { Rule, RuleConditions, RuleInput, DescriptionMode, AmountSign, Category, Tag } from '../api/types'
 import { createRule, updateRule, applyRule } from '../api/client'
-import { useRulePreview } from '../api/queries'
+import { queryKeys, useRulePreview } from '../api/queries'
+import { errorMessage } from '../api/errors'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useT, categoryLabel } from '../i18n'
 import CategorySelect from './CategorySelect'
 import TagTypeahead from './TagTypeahead'
 import Modal from './Modal'
+import NumericInput from './NumericInput'
+import { isMalformed, parseAmount, parseOptional } from '../utils/parseNumber'
 import { IconClose, IconCheck, IconChevronDown, IconChevronRight } from './icons'
 
 interface FormState {
@@ -56,8 +60,8 @@ function conditionsOf(form: FormState): RuleConditions {
     detail_mode:       form.detail_value.trim() ? form.detail_mode : null,
     detail_value:      form.detail_value.trim() || null,
     amount_sign:       form.amount_sign,
-    amount_min:        form.amount_min.trim() !== '' ? Number(form.amount_min) : null,
-    amount_max:        form.amount_max.trim() !== '' ? Number(form.amount_max) : null,
+    amount_min:        parseOptional(form.amount_min, parseAmount),
+    amount_max:        parseOptional(form.amount_max, parseAmount),
     account_ref:       form.account_ref.trim() || null,
     currency:          form.currency.trim() || null,
   }
@@ -80,7 +84,7 @@ export interface RuleFormModalProps {
   initialValues?: Partial<RuleInput>
   categories: Category[]
   availableTags: Tag[]
-  onSave: (rule: Rule) => void
+  onSave: (rule: Rule, applied?: number) => void
   onClose: () => void
 }
 
@@ -93,6 +97,7 @@ export default function RuleFormModal({
   onClose,
 }: RuleFormModalProps) {
   const { t, lang } = useT()
+  const client = useQueryClient()
 
   const baseCategories = useMemo(
     () => categories.filter(c => c.is_base).sort((a, b) =>
@@ -158,14 +163,18 @@ export default function RuleFormModal({
 
   const [applying, setApplying] = useState(false)
   const [applyOnSave, setApplyOnSave] = useState(false)
-  const [applyToast, setApplyToast] = useState<string | null>(null)
+  const [unapplied, setUnapplied] = useState<{ rule: Rule; payload: RuleInput } | null>(null)
+  const [reviewedCount, setReviewedCount] = useState<number | null>(null)
+  const invalidAmount = isMalformed(form.amount_min, parseAmount) || isMalformed(form.amount_max, parseAmount)
 
   function toggleSection(section: 'identity' | 'conditions' | 'actions') {
     setOpen(prev => ({ ...prev, [section]: !prev[section] }))
   }
 
   function patchForm<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm(prev => ({ ...prev, [key]: value }))
+    const next = { ...form, [key]: value }
+    if (JSON.stringify(conditionsOf(next)) !== JSON.stringify(conditionsOf(form))) setApplyOnSave(false)
+    setForm(next)
   }
 
   function validate(): string | null {
@@ -180,10 +189,9 @@ export default function RuleFormModal({
       const err = regexError(form.detail_value)
       if (err) return t.rulesValidationRegex(err)
     }
-    const minNum = form.amount_min.trim() !== '' ? Number(form.amount_min) : null
-    const maxNum = form.amount_max.trim() !== '' ? Number(form.amount_max) : null
-    if (minNum !== null && (isNaN(minNum) || minNum < 0)) return t.rulesValidationAmount
-    if (maxNum !== null && (isNaN(maxNum) || maxNum < 0)) return t.rulesValidationAmount
+    const minNum = parseOptional(form.amount_min, parseAmount)
+    const maxNum = parseOptional(form.amount_max, parseAmount)
+    if (invalidAmount || (minNum !== null && minNum < 0) || (maxNum !== null && maxNum < 0)) return t.rulesValidationAmount
     if (minNum !== null && maxNum !== null && minNum > maxNum) return t.rulesValidationAmount
     return null
   }
@@ -201,7 +209,7 @@ export default function RuleFormModal({
     }
   }
 
-  const conditionsEmpty = !form.description_value.trim()
+  const conditionsEmpty = !form.description_value.trim() || invalidAmount
 
   // Serialised so that editing the name or the actions, which the preview does
   // not read, neither restarts the debounce nor refetches.
@@ -217,7 +225,26 @@ export default function RuleFormModal({
   const previewCurrent = conditionsKey !== null && debouncedKey === conditionsKey
   const previewLoading = conditionsKey !== null && (!previewCurrent || preview.isFetching)
   const previewErr = previewCurrent && preview.isError
-  const previewCount = previewCurrent ? (preview.data?.count ?? null) : null
+  const previewCount = previewCurrent && !previewErr && !previewLoading ? (preview.data?.count ?? null) : null
+
+  async function applySaved(rule: Rule, payload: RuleInput) {
+    setApplying(true)
+    setReviewedCount(null)
+    try {
+      const result = await applyRule(payload)
+      onSave(rule, result.applied)
+    } catch {
+      setUnapplied({ rule, payload })
+    } finally {
+      setApplying(false)
+      // An interrupted response need not mean that the write was rolled back.
+      void client.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+      void client.invalidateQueries({ queryKey: ['summary'] })
+      void client.invalidateQueries({ queryKey: queryKeys.tags })
+      void client.invalidateQueries({ queryKey: queryKeys.categories })
+      void client.invalidateQueries({ queryKey: queryKeys.mortgages })
+    }
+  }
 
   async function handleSave() {
     const validErr = validate()
@@ -232,28 +259,47 @@ export default function RuleFormModal({
         ? await updateRule(editingRule.id, payload)
         : await createRule(payload)
 
-      if (applyOnSave && !conditionsEmpty && (previewCount ?? 0) > 0) {
-        setApplying(true)
-        try {
-          const applyResult = await applyRule(payload)
-          setApplyToast(t.rulesSaveAndApplyToast(applyResult.applied))
-        } catch {
-          onSave(result)   // apply failed — rule was saved, close immediately
-          return
-        } finally {
-          setApplying(false)
-        }
-        setTimeout(() => onSave(result), 1500)
+      void client.invalidateQueries({ queryKey: queryKeys.rules })
+      if (applyOnSave && (previewCount ?? 0) > 0) {
+        await applySaved(result, payload)
       } else {
         onSave(result)
       }
     } catch (e) {
-      setFormError(String(e))
+      setFormError(errorMessage(e, t))
+    } finally {
       setSaving(false)
     }
   }
 
   const title = editingRule ? t.rulesEditTitle : t.rulesAddTitle
+
+  if (unapplied) {
+    return (
+      <Modal onDismiss={onClose} disabled={applying} labelledBy="saved-rule-title" className="confirm-dialog">
+        <div className="modal-header"><h2 className="modal-title" id="saved-rule-title">{unapplied.rule.name}</h2></div>
+        <div className="modal-body">
+          <p role="alert">{t.ruleSavedNotApplied}</p>
+          <p>{t.tableColDesc}: {unapplied.payload.description_value}</p>
+          {preview.isError && <p role="alert">{t.rulesPreviewError}</p>}
+          {reviewedCount === 0 && <p role="status">{t.rulesPreviewNone}</p>}
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={onClose} disabled={applying}>{t.modalClose}</button>
+          {reviewedCount != null && reviewedCount > 0 ? (
+            <button className="btn-primary" disabled={applying || preview.isFetching}
+              onClick={() => void applySaved(unapplied.rule, unapplied.payload)}>{t.ruleRetry(reviewedCount)}</button>
+          ) : (
+            <button className="btn-primary" disabled={applying || preview.isFetching}
+              onClick={async () => {
+                const result = await preview.refetch()
+                if (result.isSuccess) setReviewedCount(result.data.count)
+              }}>{t.ruleReview}</button>
+          )}
+        </div>
+      </Modal>
+    )
+  }
 
   return (
     <Modal onDismiss={onClose} disabled={saving || applying} labelledBy="rfm-title" className="modal-rule-form">
@@ -437,29 +483,23 @@ export default function RuleFormModal({
                   </div>
                   <div className="rules-field-group">
                     <label htmlFor="rfm-amount-min" className="rules-label">{t.rulesFieldAmountMin}</label>
-                    <input
+                    <NumericInput
                       id="rfm-amount-min"
-                      type="number"
-                      className="form-input"
                       value={form.amount_min}
-                      onChange={e => patchForm('amount_min', e.target.value)}
+                      onChange={value => patchForm('amount_min', value)}
+                      error={isMalformed(form.amount_min, parseAmount) ? t.formInvalidNumber : null}
                       placeholder="0"
-                      min={0}
-                      step="any"
                       disabled={saving}
                     />
                   </div>
                   <div className="rules-field-group">
                     <label htmlFor="rfm-amount-max" className="rules-label">{t.rulesFieldAmountMax}</label>
-                    <input
+                    <NumericInput
                       id="rfm-amount-max"
-                      type="number"
-                      className="form-input"
                       value={form.amount_max}
-                      onChange={e => patchForm('amount_max', e.target.value)}
+                      onChange={value => patchForm('amount_max', value)}
+                      error={isMalformed(form.amount_max, parseAmount) ? t.formInvalidNumber : null}
                       placeholder="—"
-                      min={0}
-                      step="any"
                       disabled={saving}
                     />
                     <span className="rules-field-hint">{t.rulesFieldAmountHint}</span>
@@ -572,9 +612,7 @@ export default function RuleFormModal({
         <div className="modal-footer">
           {/* ── Left: loading / error / none hint ────────────── */}
           <div className="rule-preview-bar">
-            {applyToast ? (
-              <span className="rule-preview-text rule-preview-text--ok">{applyToast}</span>
-            ) : !conditionsEmpty ? (
+            {!conditionsEmpty ? (
               previewLoading ? (
                 <span className="rule-preview-text rule-preview-text--loading">{t.rulesPreviewLoading}</span>
               ) : previewErr ? (
@@ -586,7 +624,7 @@ export default function RuleFormModal({
           </div>
 
           {/* ── Apply-on-save checkbox ────────────────────────── */}
-          {!conditionsEmpty && !previewLoading && previewCount !== null && previewCount > 0 && (
+          {!conditionsEmpty && !previewLoading && ((previewCount ?? 0) > 0 || applyOnSave) && (
             <label className="rules-apply-checkbox-label">
               <input
                 type="checkbox"
@@ -595,14 +633,14 @@ export default function RuleFormModal({
                 onChange={e => setApplyOnSave(e.target.checked)}
                 disabled={saving || applying}
               />
-              {t.rulesApplyCheckbox(previewCount)}
+              {previewCount ? t.rulesApplyCheckbox(previewCount) : t.rulesBtnSaveAndApply}
             </label>
           )}
 
           <button type="button" className="btn-secondary" onClick={onClose} disabled={saving || applying}>
             {t.rulesBtnCancel}
           </button>
-          <button type="button" className="btn-primary" onClick={handleSave} disabled={saving || applying}>
+          <button type="button" className="btn-primary" onClick={handleSave} disabled={saving || applying || (applyOnSave && !previewCount)}>
             {saving || applying ? '…' : applyOnSave ? t.rulesBtnSaveAndApply : t.rulesBtnSave}
           </button>
         </div>

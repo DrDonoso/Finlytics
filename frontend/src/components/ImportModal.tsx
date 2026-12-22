@@ -8,7 +8,7 @@ import type {
 } from '../api/types'
 import { previewImport, confirmImport, checkDuplicates } from '../api/client'
 import { useT, type Dict, paletteColor } from '../i18n'
-import ImportPreviewTable, { type EditRow } from './ImportPreviewTable'
+import ImportPreviewTable, { ImportTotals, type EditRow } from './ImportPreviewTable'
 import RuleFormModal from './RuleFormModal'
 import Modal from './Modal'
 import { useToast } from '../contexts/ToastContext'
@@ -40,6 +40,9 @@ interface FileItem {
   confirmStatus: ConfirmStatus
   confirmResult: ImportResult | null
   confirmError: string | null
+  originalUnavailable?: boolean
+  duplicateCheck?: 'pending' | 'failed' | 'done'
+  reviewedAccount?: string
 }
 
 interface NewIbanEntry {
@@ -246,6 +249,17 @@ function ImportQualityPanel({ liveQuality, t }: { liveQuality: LiveImportQuality
 }
 
 
+export function ImportSteps({ current }: { current: number }) {
+  const { t } = useT()
+  return (
+    <ol className="import-steps">
+      {[t.importFilesStep, t.importAccountsStep, t.importReviewStep, t.importResultStep].map((step, i) => (
+        <li key={step} aria-current={current === i ? 'step' : undefined}>{step}</li>
+      ))}
+    </ol>
+  )
+}
+
 export default function ImportModal({ accounts, categories, allTags, onClose, onSuccess, initialFiles }: Props) {
   const { t } = useT()
   const showToast = useToast()
@@ -285,6 +299,19 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
   const initializedOpenGroupKeys = useRef<Set<string>>(new Set())
   const [createRuleRow, setCreateRuleRow] = useState<EditRow | null>(null)
+  const filesByAccount = useMemo(() => {
+    const groups = new Map<string, FileItem[]>()
+    for (const item of fileItems) {
+      const { name } = resolveAccount(item, newIbanEntries)
+      if (!name) continue
+      const group = groups.get(name)
+      if (group) group.push(item)
+      else groups.set(name, [item])
+    }
+    return groups
+  }, [fileItems, newIbanEntries])
+  const failedChecks = [...filesByAccount.values()].filter(group => group[0].duplicateCheck === 'failed')
+  const checking = fileItems.some(file => file.duplicateCheck === 'pending')
 
   const liveQualityByFile = useMemo(
     () => fileItems.map(fi => applyDuplicateOverrides(
@@ -364,12 +391,19 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
       setPhase('resolve')
     }
 
-    runExtract()
+    // StrictMode tears down its first effect before this paid request starts.
+    queueMicrotask(runExtract)
     return () => controller.abort()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once per modal: re-running on a language change would restart the extraction and bill every file again
 
-  const canProceedResolve = useMemo(() => {
+  const conflictingName = (entry: NewIbanEntry) => {
+    const name = entry.name.trim()
+    return accounts.some(account => account.name === name)
+      || newIbanEntries.some(other => other.iban !== entry.iban && other.name.trim() === name)
+  }
+  function canProceedResolve() {
     if (newIbanEntries.some(e => e.name.trim() === '')) return false
+    if (newIbanEntries.some(conflictingName)) return false
     if (newIbanEntries.some(e => isMalformed(e.openingBalance, parseAmount))) return false
     for (let i = 0; i < fileItems.length; i++) {
       const fi = fileItems[i]
@@ -380,49 +414,85 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
       if (isNoIbanNew(i) && isMalformed(noIbanOpeningBalance[i] ?? '', parseAmount)) return false
     }
     return true
-  }, [newIbanEntries, fileItems, noIbanOpeningBalance, isNoIbanNew])
+  }
 
-  function runDuplicateCheckForFile(fileIdx: number) {
-    const fi = fileItems[fileIdx]
-    if (!fi || fi.extractStatus !== 'done' || !fi.preview) return
-    if (fi.preview.detected_account_iban && fi.preview.matched_account_id == null) return
-    const { name: accountName } = resolveAccount(fi, newIbanEntries)
-    if (!accountName) return
+  useEffect(() => {
+    const timers = dupDebounceTimers.current
+    return () => { for (const timer of timers) if (timer != null) clearTimeout(timer) }
+  }, [])
 
+  // The backend checks repeats within one request. Send all PDFs for the
+  // destination together, in the same order that confirmation will save them.
+  function runDuplicateCheck(fileIdx: number) {
+    const { name: accountName } = resolveAccount(fileItems[fileIdx], newIbanEntries)
+    const group = filesByAccount.get(accountName)
+    if (!group) return
+    const rows = group.flatMap(item => item.rows)
     const seq = (dupSeqCounters.current[fileIdx] ?? 0) + 1
     dupSeqCounters.current[fileIdx] = seq
+    setFileItems(prev => prev.map(item => item.id === fileIdx
+      ? { ...item, duplicateCheck: rows.length ? 'pending' : 'done' } : item))
+    if (!rows.length) return
 
-    checkDuplicates(accountName, fi.rows.map(r => ({
+    checkDuplicates(accountName, rows.map(r => ({
       transaction_date: r.transaction_date,
       amount:           r.amount,
       description:      r.description,
       detail:           r.detail ?? null,
     }))).then(res => {
       if (dupSeqCounters.current[fileIdx] !== seq) return
-      setFileItems(prev => prev.map((item, idx) =>
-        idx !== fileIdx ? item : {
+      if (res.is_duplicate.length !== rows.length || res.is_duplicate.some(flag => typeof flag !== 'boolean')) {
+        throw new Error(t.importCheckFailed)
+      }
+      const duplicates = new Set(rows.filter((_, i) => res.is_duplicate[i]).map(row => row._key))
+      setFileItems(prev => prev.map(item =>
+        item.reviewedAccount !== accountName ? item : {
           ...item,
-          rows: item.rows.map((r, ri) => ({
+          duplicateCheck: 'done',
+          rows: item.rows.map(r => ({
             ...r,
-            isDuplicate: r.allow_duplicate ? false : (res.is_duplicate[ri] ?? false),
+            isDuplicate: !r.allow_duplicate && duplicates.has(r._key),
           })),
         }
       ))
-    }).catch(() => { /* degrade gracefully — leave rows unmarked */ })
+    }).catch(() => {
+      if (dupSeqCounters.current[fileIdx] === seq) {
+        setFileItems(prev => prev.map(item => item.id === fileIdx ? { ...item, duplicateCheck: 'failed' } : item))
+      }
+    })
   }
   // The debounce in updateRow fires after later edits: it must see this render's rows
-  useLayoutEffect(() => { runDupCheckRef.current = runDuplicateCheckForFile })
+  useLayoutEffect(() => { runDupCheckRef.current = runDuplicateCheck })
 
   function handleResolveContinue() {
     setResolveAttempted(true)
-    if (!canProceedResolve) return
+    if (!canProceedResolve()) return
 
-    // Fire duplicate checks async — preview shows immediately; badges appear as results arrive.
-    for (let i = 0; i < fileItems.length; i++) {
-      runDuplicateCheckForFile(i)
-    }
+    // Overrides are only valid for the reviewed account and transaction.
+    setFileItems(current => current.map(file => {
+      const { name } = resolveAccount(file, newIbanEntries)
+      if (!name) return file
+      return {
+        ...file,
+        duplicateCheck: undefined,
+        reviewedAccount: name,
+        rows: file.reviewedAccount === name ? file.rows
+          : file.rows.map(row => ({ ...row, account_ref: name, isDuplicate: false, allow_duplicate: false })),
+      }
+    }))
+    for (const group of filesByAccount.values()) runDuplicateCheck(group[0].id)
 
     setPhase('preview')
+  }
+
+  function backToAccounts() {
+    for (const item of fileItems) {
+      const timer = dupDebounceTimers.current[item.id]
+      if (timer != null) clearTimeout(timer)
+      dupSeqCounters.current[item.id] = (dupSeqCounters.current[item.id] ?? 0) + 1
+    }
+    setResolveAttempted(false)
+    setPhase('resolve')
   }
 
   // ── Accordion groups (derived from resolved fileItems) ────────────────────
@@ -468,27 +538,36 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
                 ? {
                     ...r,
                     ...patch,
-                    ...((patch.allow_duplicate === true || (isDedupField && phase === 'preview')) ? { isDuplicate: false } : {}),
+                    ...(isDedupField ? { isDuplicate: false, allow_duplicate: false } : {}),
                   }
                 : r
             ),
           }
         : fi
     ))
-    if (isDedupField && phase === 'preview') {
-      const existing = dupDebounceTimers.current[fileIdx]
-      if (existing != null) clearTimeout(existing)
-      dupDebounceTimers.current[fileIdx] = setTimeout(() => {
-        dupDebounceTimers.current[fileIdx] = null
-        runDupCheckRef.current(fileIdx)
-      }, 400)
-    }
+    if (isDedupField && phase === 'preview') scheduleCheck(fileIdx)
+  }
+
+  function scheduleCheck(editedIndex: number) {
+    const { name } = resolveAccount(fileItems[editedIndex], newIbanEntries)
+    const group = filesByAccount.get(name)
+    if (!group) return
+    const fileIdx = group[0].id
+    dupSeqCounters.current[fileIdx] = (dupSeqCounters.current[fileIdx] ?? 0) + 1
+    setFileItems(prev => prev.map(item => item.id === fileIdx ? { ...item, duplicateCheck: 'pending' } : item))
+    const existing = dupDebounceTimers.current[fileIdx]
+    if (existing != null) clearTimeout(existing)
+    dupDebounceTimers.current[fileIdx] = setTimeout(() => {
+      dupDebounceTimers.current[fileIdx] = null
+      runDupCheckRef.current(fileIdx)
+    }, 400)
   }
 
   function deleteRow(fileIdx: number, key: number) {
     setFileItems(prev => prev.map((fi, i) =>
       i === fileIdx ? { ...fi, rows: fi.rows.filter(r => r._key !== key) } : fi
     ))
+    scheduleCheck(fileIdx)
   }
 
   function addBlankRow(fileIdx: number, accountRef: string) {
@@ -514,17 +593,19 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
           }
         : fi
     ))
+    scheduleCheck(fileIdx)
   }
 
   // ── S5: Confirm all ───────────────────────────────────────────────────────
   async function handleConfirmAll() {
+    if (phase !== 'preview' || checking || failedChecks.length) return
     setPhase('confirming')
     const dbTagNames = new Set(allTags.map(tag => tag.name))
     const snapshot = fileItems
 
     for (let i = 0; i < snapshot.length; i++) {
       const fi = snapshot[i]
-      if (fi.extractStatus !== 'done' || !fi.preview) continue
+      if (fi.extractStatus !== 'done' || !fi.preview || !fi.rows.length) continue
 
       const { name: accountName, number: accountNumber } = resolveAccount(fi, newIbanEntries)
 
@@ -534,7 +615,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
 
       try {
         const suggestedMap = Object.fromEntries(
-          (fi.preview!.suggested_tags ?? []).map(s => [s.name, s.color])
+          (fi.preview.suggested_tags ?? []).map(s => [s.name, s.color])
         )
         const tag_colors: Record<string, string> = {}
         for (const row of fi.rows) {
@@ -546,13 +627,17 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
         }
 
         let source_pdf_base64: string | undefined
-        try { source_pdf_base64 = await readFileAsBase64(fi.file) } catch { /* degrade gracefully */ }
+        try {
+          source_pdf_base64 = await readFileAsBase64(fi.file)
+        } catch {
+          setFileItems(prev => prev.map(item => item.id === i ? { ...item, originalUnavailable: true } : item))
+        }
 
         // Resolve opening_balance for new accounts only
         let opening_balance: number | null = null
-        if (fi.preview!.matched_account_id == null) {
-          if (fi.preview!.detected_account_iban) {
-            const ibanEntry = newIbanEntries.find(e => e.iban === fi.preview!.detected_account_iban)
+        if (fi.preview.matched_account_id == null) {
+          if (fi.preview.detected_account_iban) {
+            const ibanEntry = newIbanEntries.find(e => e.iban === accountNumber)
             const raw = ibanEntry?.openingBalance.trim() ?? ''
             if (raw !== '') opening_balance = parseAmount(raw)
           } else if (isNoIbanNew(i)) {
@@ -588,7 +673,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
   // ── S6: Close & notify parent ─────────────────────────────────────────────
   function handleClose() {
     // Nothing reached the server, so there is no result to report or refetch.
-    if (fileItems.every(fi => fi.confirmStatus === 'pending')) {
+    if (!fileItems.some(fi => fi.confirmStatus === 'done')) {
       onClose()
       return
     }
@@ -677,11 +762,11 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
     for (const fi of fileItems) {
       const p = fi.preview
       if (!p || fi.extractStatus !== 'done') continue
-      if (p.matched_account_id != null && p.matched_account_name && p.detected_account_masked) {
-        const key = p.detected_account_masked
+      if (p.matched_account_id != null && p.matched_account_name) {
+        const key = String(p.matched_account_id)
         if (!seenMatched.has(key)) {
           seenMatched.add(key)
-          matchedEntries.push({ masked: p.detected_account_masked, name: p.matched_account_name })
+          matchedEntries.push({ masked: p.detected_account_masked ?? '', name: p.matched_account_name })
         }
       }
     }
@@ -689,19 +774,19 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
     // No-IBAN files (need per-file manual input)
     const noIbanFiles = fileItems
       .map((fi, idx) => ({ fi, idx }))
-      .filter(({ fi }) => fi.extractStatus === 'done' && fi.preview && !fi.preview.detected_account_iban)
+      .filter(({ fi }) => fi.extractStatus === 'done' && fi.preview && fi.preview.matched_account_id == null && !fi.preview.detected_account_iban)
 
     return (
       <div className="batch-resolve-section">
         <div className="batch-resolve-list">
           {matchedEntries.map(e => (
-            <div key={e.masked} className="batch-resolve-matched-banner">
-              <IconCheck size={14} /> {t.importDetectedAccount(e.masked, e.name)}
+            <div key={e.name} className="batch-resolve-matched-banner">
+              <IconCheck size={14} /> {e.masked ? t.importDetectedAccount(e.masked, e.name) : e.name}
             </div>
           ))}
 
           {newIbanEntries.map((entry, i) => {
-            const showErr = resolveAttempted && entry.name.trim() === ''
+            const showErr = resolveAttempted && (!entry.name.trim() || conflictingName(entry))
             return (
               <div key={entry.iban} className="batch-resolve-new-iban-group">
                 <div className="batch-resolve-iban-banner">
@@ -727,7 +812,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
                     autoFocus={i === 0 && matchedEntries.length === 0}
                   />
                   {showErr && (
-                    <span className="form-field-error">{t.modalAccountRequired}</span>
+                    <span className="form-field-error">{entry.name.trim() ? t.accountsCreateErr409 : t.modalAccountRequired}</span>
                   )}
                 </div>
                 <div className="form-group" style={{ marginTop: 8 }}>
@@ -765,6 +850,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
                   <div className="form-group">
                     <input
                       type="text"
+                      aria-label={t.filterAccount}
                       className={`form-input${showErr ? ' form-input--error' : ''}`}
                       placeholder={t.modalAccountPlaceholder}
                       value={fi.resolvedAccountName}
@@ -795,6 +881,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
                 ) : (
                   <div className="form-group">
                     <select
+                      aria-label={t.filterAccount}
                       className={`form-input${showErr && !isNew ? ' form-input--error' : ''}`}
                       value={isNew ? '__new__' : fi.resolvedAccountName}
                       onChange={e => {
@@ -815,6 +902,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
                       <>
                         <input
                           type="text"
+                          aria-label={t.accountsCreateLabelName}
                           className={`form-input${showErr ? ' form-input--error' : ''}`}
                           style={{ marginTop: 4 }}
                           placeholder={t.modalAccountPlaceholder}
@@ -864,8 +952,8 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
           const groupFiles = group.fileIndices.map(i => fileItems[i])
           const totalTxns = groupFiles.reduce((s, fi) => s + fi.rows.length, 0)
           const dupCount = group.fileIndices.reduce((s, fileIdx) => s + duplicateRowCount(liveQualityByFile[fileIdx]), 0)
-          const headerId = `group-hdr-${group.key}`
-          const bodyId   = `group-body-${group.key}`
+          const headerId = `group-hdr-${group.fileIndices[0]}`
+          const bodyId   = `group-body-${group.fileIndices[0]}`
           return (
             <div key={group.key} className="batch-accordion-item" role="listitem">
               <button
@@ -918,7 +1006,6 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
                           <ImportQualityPanel liveQuality={liveQualityByFile[fileIdx]} t={t} />
                           <ImportPreviewTable
                             rows={fi.rows}
-                            accounts={accounts}
                             categories={categories}
                             allTags={allTags}
                             suggestedColors={Object.fromEntries((fi.preview?.suggested_tags ?? []).map(s => [s.name, s.color]))}
@@ -944,7 +1031,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
 
   function renderConfirming() {
     const done = fileItems.filter(fi => fi.confirmStatus === 'done' || fi.confirmStatus === 'error').length
-    const total = fileItems.filter(fi => fi.extractStatus === 'done').length
+    const total = fileItems.filter(fi => fi.extractStatus === 'done' && fi.rows.length).length
     return (
       <div className="batch-progress-wrap">
         <div className="batch-extract-header">
@@ -955,7 +1042,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
         </div>
         <ul className="batch-file-list">
           {fileItems.map(fi => {
-            if (fi.extractStatus !== 'done') return null
+            if (fi.extractStatus !== 'done' || !fi.rows.length) return null
             return (
               <li key={fi.id} className="batch-file-row">
                 <span className="batch-file-icon">
@@ -1007,6 +1094,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
               return (
                 <li key={fi.id} className="batch-detail-row batch-detail-row--done">
                   {t.batchSummaryFileDone(fi.file.name, fi.confirmResult.num_inserted, fi.confirmResult.num_duplicates)}
+                  {fi.originalUnavailable && <p className="form-hint">{t.importOriginalUnavailable}</p>}
                 </li>
               )
             }
@@ -1054,16 +1142,28 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
     }
 
     if (phase === 'preview') {
-      const totalTxns = fileItems.reduce((s, fi) => s + fi.rows.length, 0)
+      const rows = fileItems.flatMap(fi => fi.rows)
+      const duplicates = liveQualityByFile.reduce((n, file) => n + duplicateRowCount(file), 0)
       return (
         <>
-          <button className="btn-secondary" onClick={onClose}>{t.modalBtnCancel}</button>
+          <div className="batch-review-total">
+            <ImportTotals rows={rows} label={t.importBatchTotal} />
+            <span>{t.importAllRows}</span>
+            {checking ? <span role="status">{t.loading}</span> : failedChecks.length > 0 ? (
+              <span role="alert" className="import-error">{t.importCheckFailed}{' '}
+                <button type="button" className="btn-secondary" onClick={() => failedChecks.forEach(group => runDuplicateCheck(group[0].id))}>
+                  {t.wizardRetry}
+                </button>
+              </span>
+            ) : <strong>{t.importQualityDuplicates(duplicates)}</strong>}
+          </div>
+          <button type="button" className="btn-secondary" onClick={backToAccounts}>{t.importBack}</button>
           <button
             className="btn-primary"
             onClick={handleConfirmAll}
-            disabled={totalTxns === 0}
+            disabled={rows.length === 0 || checking || failedChecks.length > 0}
           >
-            {t.batchConfirmAllBtn(totalTxns)}
+            {t.batchConfirmAllBtn(rows.length)}
           </button>
         </>
       )
@@ -1098,7 +1198,8 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
             </button>
           </div>
 
-          <div className="modal-body">
+          <div className="modal-body" key={phase}>
+            <ImportSteps current={phase === 'summary' ? 3 : phase === 'resolve' ? 1 : phase === 'preview' || phase === 'confirming' ? 2 : 0} />
             {phase === 'cap-exceeded' && renderCapExceeded()}
             {phase === 'extracting'   && renderExtracting()}
             {phase === 'resolve'      && renderResolve()}
@@ -1108,7 +1209,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
           </div>
 
           {footer && (
-            <div className="modal-footer">
+            <div className={`modal-footer${phase === 'preview' ? ' batch-review-footer' : ''}`}>
               {footer}
             </div>
           )}
@@ -1126,7 +1227,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
           }}
           categories={categories}
           availableTags={allTags}
-          onSave={() => { setCreateRuleRow(null); showToast(t.createRuleToast) }}
+          onSave={(_, applied) => { setCreateRuleRow(null); showToast(applied == null ? t.createRuleToast : t.rulesSaveAndApplyToast(applied)) }}
           onClose={() => setCreateRuleRow(null)}
         />
       )}

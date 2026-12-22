@@ -1,6 +1,6 @@
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import type { MortgageBalancePoint, MortgageScheduleYear } from '../api/types'
-import { useT } from '../i18n'
+import { formatDate, useT } from '../i18n'
 
 const AXIS_TICK = { fontSize: 11 }
 const TOOLTIP_STYLE = {
@@ -16,7 +16,7 @@ const TOOLTIP_STYLE = {
  * estimated tail is visually distinct from settled history.
  */
 export function MortgageBalanceChart({ points }: { points: MortgageBalancePoint[] }) {
-  const { t, formatCurrency, formatCompactCurrency } = useT()
+  const { t, lang, formatCurrency, formatCompactCurrency } = useT()
   if (points.length === 0) {
     return <div className="state-box"><span>{t.noDataPeriod}</span></div>
   }
@@ -39,9 +39,9 @@ export function MortgageBalanceChart({ points }: { points: MortgageBalancePoint[
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-        <XAxis dataKey="date" tick={AXIS_TICK} minTickGap={48} />
+        <XAxis dataKey="date" tick={AXIS_TICK} tickFormatter={v => formatDate(v, lang)} minTickGap={32} />
         <YAxis tick={AXIS_TICK} width="auto" tickFormatter={v => formatCompactCurrency(Number(v))} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} formatter={value => formatCurrency(Number(value))} />
+        <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={v => formatDate(String(v), lang)} formatter={value => formatCurrency(Number(value))} />
         <Area
           type="monotone"
           dataKey="real"

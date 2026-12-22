@@ -8,7 +8,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { answerFor } from '../demo/assistantAnswers'
-import { assistantToolLabel, currentLang } from '../i18n'
+import { overview } from '../demo/store'
+import { assistantToolLabel, currentLang, formatCurrency } from '../i18n'
+import { defaultRange } from '../utils'
 import en from '../i18n/en'
 import es from '../i18n/es'
 
@@ -23,6 +25,9 @@ describe('the demo answers in the UI language', () => {
     localStorage.setItem(LS_KEY, 'es')
     const answer = answerFor('cuanto gaste el mes pasado')
     expect(answer.text).toContain('El mes pasado gastaste')
+    expect(answer.text).toContain(formatCurrency(overview(defaultRange()).total_expense, 'es'))
+    expect(answer.text).toContain('Vivienda')
+    expect(answer.text).not.toContain('Housing')
   })
 
   it('answers in English when the UI is English', () => {

@@ -80,7 +80,7 @@ export default function LoginPage() {
             />
             {t.authRememberMe}
           </label>
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error" role="alert">{error}</div>}
           <button type="submit" className="auth-btn" disabled={pending}>
             {pending ? t.loading : t.authLoginBtn}
           </button>

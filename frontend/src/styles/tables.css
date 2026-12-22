@@ -5,15 +5,13 @@
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 thead th {
   text-align: left;
   padding: 10px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: var(--text-sm);
+  font-weight: 560;
   color: var(--text-muted);
   border-bottom: 2px solid var(--border);
   white-space: nowrap;
@@ -22,7 +20,7 @@ tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; 
 tbody tr:last-child { border-bottom: none; }
 tbody tr:hover { background: var(--bg); }
 tbody td { padding: 10px 12px; vertical-align: middle; }
-.td-amount { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.td-amount { font-weight: 590; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .td-amount.neg { color: var(--expense); }
 .td-amount.pos { color: var(--income); }
 .th-amount { text-align: right; }
@@ -116,49 +114,50 @@ tbody td { padding: 10px 12px; vertical-align: middle; }
 }
 .badge-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* ≤600px: a transaction reads as a card rather than a 660px table scrolled
-   sideways. Only the boxes change — it is still a table for assistive tech,
-   and the header row is kept for it, just visually hidden. */
-@media (max-width: 600px) {
-  .table-wrapper .tx-table { min-width: 0; }
-  .tx-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .tx-table tbody tr:not(.row-editing) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas:
-      "desc     desc    amount"
-      "date     account actions"
-      "category tags    actions";
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-3) 0;
-  }
-  .tx-table tbody tr:not(.row-editing) > td { padding: 0; min-width: 0; max-width: none; }
-  .tx-table .td-description { grid-area: desc; }
-  .tx-table .td-description .td-desc,
-  .tx-table .td-description .tx-detail-subline { max-width: none; }
-  .tx-table .td-desc { font-weight: 500; }
-  .tx-table .td-amount { grid-area: amount; font-size: var(--text-md); }
-  .tx-table .td-date { grid-area: date; font-size: var(--text-xs); }
-  .tx-table .td-account {
-    grid-area: account;
-    font-size: var(--text-xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .tx-table .td-category { grid-area: category; }
-  .tx-table .td-tags { grid-area: tags; }
-  .tx-table .td-merchant { display: none; }
-  .tx-table .td-row-actions { grid-area: actions; }
-  .tx-table .btn-row-icon { width: 32px; height: 32px; }
+.tx-table :is(.td-amount, .th-amount) {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+  box-shadow: -3px 0 4px rgba(0, 0, 0, .025);
+}
+.ledger-list { padding: 0; list-style: none; }
+.ledger-list[aria-busy="true"] { opacity: .6; }
+.ledger-list h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); font-weight: 550; color: var(--text-muted); }
+.ledger-entry {
+  scroll-margin-block: calc(var(--topbar-height) + var(--space-2)) calc(var(--chrome-bottom) + var(--space-2));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: var(--space-3) var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content auto;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+}
+.ledger-list li:first-child .ledger-entry, .ledger-list h3 + .ledger-entry { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
+.ledger-list li:not(:first-child) .ledger-entry:first-child { border-top: none; }
+.ledger-list li:last-child .ledger-entry, .ledger-list li:has(+ li h3) .ledger-entry {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+.ledger-entry:hover { background: color-mix(in srgb, var(--surface), var(--primary) 4%); }
+.ledger-entry .td-amount { font-size: var(--text-md); }
+.ledger-entry > .icon { color: var(--text-muted); }
+.ledger-summary { display: grid; gap: var(--space-1); overflow-wrap: anywhere; font-size: var(--text-sm); color: var(--text-muted); }
+.ledger-summary strong { color: var(--text); font-weight: 620; font-size: var(--text-md); }
+.ledger-summary .badge { background: transparent; border: none; padding: 0; font-size: inherit; color: inherit; }
+.ledger-detail { display: grid; justify-items: start; gap: var(--space-3); overflow-wrap: anywhere; }
+.ledger-detail .td-amount { font-size: var(--text-amount); }
+.card.ledger-card--compact { border: none; background: none; padding: 0; box-shadow: none; }
+.ledger-card--compact .card-header { margin-bottom: var(--space-2); }
+.ledger-card--compact .card-title { font-size: var(--text-base); }
+@media (max-width: 420px) {
+  .ledger-entry { padding: var(--space-3); gap: var(--space-1); }
+  .ledger-entry .td-amount { font-size: var(--text-base); }
+  .ledger-entry .badge { white-space: normal; }
 }
 
 /* ─── Pagination ─────────────────────────────────────────────────── */

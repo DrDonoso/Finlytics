@@ -5,6 +5,12 @@ import { formatCompactCurrency, formatCurrency, formatPercent } from '../i18n'
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
 
 describe('formatCurrency', () => {
+  it('keeps the account currency on chart ticks and full figures', () => {
+    expect(formatCompactCurrency(2000, 'en', 'GBP')).toContain('£')
+    expect(formatCurrency(-12, 'en', 'GBP')).toBe('-£12.00')
+    expect(formatCurrency(-12, 'en', '??')).toBe('-12.00 ??')
+  })
+
   it('formats USD explicitly without changing the default EUR behavior', () => {
     expect(plain(formatCurrency(1234.5, 'en', 'USD'))).toBe('US$1,234.50')
     expect(plain(formatCurrency(1234.5, 'es', 'USD'))).toBe('1234,50 US$')

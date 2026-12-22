@@ -67,7 +67,6 @@ export interface Dict {
   previewColDesc: string
   previewColAmount: string
   previewColCategory: string
-  previewColAccount: string
   previewColConf: string
   previewSignExpense: string
   previewSignIncome: string
@@ -1027,8 +1026,6 @@ export interface Dict {
   mortgageSimImpliedReturn: string
   mortgageSimImpliedReturnInfo: string
   mortgageSimAlternative: string
-  mortgageSimWorthIt: string
-  mortgageSimNotWorthIt: string
   mortgageSimNetSaving: string
   // Reconciliation
   mortgageReconTitle: string
@@ -1114,6 +1111,97 @@ export interface Dict {
   filterPresetAll: string
   filterPresetCustom: string
   filtersActiveCount: (n: number) => string
+  startupUnavailable: string
+  assistantPrivate: string
+  assistantReveal: string
+  assistantHide: string
+  assistantSourceUnavailable: string
+  assistantSourceFailed: string
+  assistantViewMatches: string
+  mortgageSimRecalculate: string
+  mortgageSimChanged: string
+  mortgageScenario: (rate: string, from: string, until: string) => string
+  mortgageDifference: string
+  mortgageReconError: string
+  mortgageChartsError: string
+  mortgageUnknown: string
+  statementsDeleteError: string
+  statementsDeleteCount: (count: number) => string
+  statementsDownloadError: string
+  statementSummaryError: string
+  ruleSavedNotApplied: string
+  ruleReview: string
+  ruleRetry: (count: number) => string
+  backupContents: string
+  backupBeforeChange: string
+  disconnectImpact: string
+  backupUnreadable: string
+  importFilesStep: string
+  importAccountsStep: string
+  importReviewStep: string
+  importResultStep: string
+  importFileHelp: string
+  importChooseFiles: string
+  importVisible: (visible: number, count: number) => string
+  importBatchTotal: string
+  importAllRows: string
+  importBack: string
+  importRowDetails: string
+  importOriginalUnavailable: string
+  importCheckFailed: string
+  immediateSettings: string
+  advancedAssistant: string
+  navActivity: string
+  navWealth: string
+  navPortfolio: string
+  navSummary: string
+  filterPreset6m: string
+  sortTransactions: string
+  newestFirst: string
+  oldestFirst: string
+  highestAmount: string
+  lowestAmount: string
+  selectedPeriod: string
+  filterBy: string
+  dashboardNetMonth: (month: string) => string
+  dashboardComparison: (month: string) => string
+  dashboardMonthlyTrend: string
+  dashboardAllAccounts: string
+  dashboardCoverage: string
+  dashboardPartialPeriod: string
+  dashboardComparisonError: string
+  dashboardNoClosedMonth: string
+  dashboardFirstImport: string
+  dashboardCreateAccount: string
+  dashboardPaid: (percent: string) => string
+  dashboardNextPayment: string
+  dashboardMissingMonth: string
+  transactionsForPeriod: (n: number) => string
+  showAllItems: (count: number) => string
+  showLess: string
+  expenseShare: string
+  categoryCoverage: string
+  merchantShare: (count: number) => string
+  merchantContext: string
+  accountsContext: string
+  chartByDay: string
+  cashflowExpand: string
+  cashflowCollapse: string
+  heatmapInstructions: string
+  heatmapSelected: (date: string) => string
+  fxToday: string
+  paletteExample: string
+  tableMore: string
+  recentMonths: string
+  investmentPerformance: string
+  personalPerformance: string
+  viewFinances: string
+  savingsChange: (points: string) => string
+  ledgerCount: (count: string, single: boolean) => string
+  averageNetShort: string
+  savingsShort: string
+  lastTransaction: string
+  ledgerSearch: string
 }
 
 const ES_LABELS: Record<string, string> = {
@@ -1186,18 +1274,20 @@ export function assistantToolLabel(name: string, fallback: string, t: Dict): str
 
 const LOCALES: Record<Lang, string> = { es: 'es-ES', en: 'en-GB' }
 
-export function formatCurrency(amount: number, lang: Lang, currency: 'EUR' | 'USD' = 'EUR'): string {
+export function formatCurrency(amount: number, lang: Lang, currency = 'EUR'): string {
   // Anything under half a cent would otherwise print as "-0,00 €".
   const value = Math.abs(amount) < 0.005 ? 0 : amount
+  if (!/^[a-z]{3}$/i.test(currency)) return `${formatNumber(value, lang, { decimals: 2 })} ${currency}`
   return new Intl.NumberFormat(LOCALES[lang], { style: 'currency', currency }).format(value)
 }
 
 /** Short money for chart axis ticks: "1,23 mil €" / "€1.23k". */
-export function formatCompactCurrency(amount: number, lang: Lang): string {
+export function formatCompactCurrency(amount: number, lang: Lang, currency = 'EUR'): string {
   const value = Math.abs(amount) < 0.005 ? 0 : amount
+  if (!/^[a-z]{3}$/i.test(currency)) return formatCurrency(value, lang, currency)
   return new Intl.NumberFormat(LOCALES[lang], {
     style: 'currency',
-    currency: 'EUR',
+    currency,
     notation: 'compact',
     maximumSignificantDigits: 3,
   }).format(value)
@@ -1371,8 +1461,8 @@ export interface UseTResult {
   lang: Lang
   locale: string
   setLang: (l: Lang) => void
-  formatCurrency: (amount: number, currency?: 'EUR' | 'USD') => string
-  formatCompactCurrency: (amount: number) => string
+  formatCurrency: (amount: number, currency?: string) => string
+  formatCompactCurrency: (amount: number, currency?: string) => string
   formatPercent: (value: number, opts?: PercentOptions) => string
   formatNumber: (value: number, opts?: { decimals?: number; signed?: boolean }) => string
 }
@@ -1384,8 +1474,8 @@ export function useT(): UseTResult {
     lang,
     locale: LOCALES[lang],
     setLang,
-    formatCurrency: (amount: number, currency?: 'EUR' | 'USD') => formatCurrency(amount, lang, currency),
-    formatCompactCurrency: (amount: number) => formatCompactCurrency(amount, lang),
+    formatCurrency: (amount: number, currency?: string) => formatCurrency(amount, lang, currency),
+    formatCompactCurrency: (amount: number, currency?: string) => formatCompactCurrency(amount, lang, currency),
     formatPercent: (value: number, opts?: PercentOptions) => formatPercent(value, lang, opts),
     formatNumber: (value: number, opts?: { decimals?: number; signed?: boolean }) => formatNumber(value, lang, opts),
   }

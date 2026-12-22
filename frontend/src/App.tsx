@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router'
 import Layout from './components/Layout'
 import { WhatsNewLayout } from './whatsNew/WhatsNewLayout'
 import SettingsLayout from './components/SettingsLayout'
+import { Wordmark } from './components/Brand'
+import LanguageSelect from './components/LanguageSelect'
 import LoginPage from './pages/LoginPage'
 import SetupPage from './pages/SetupPage'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -107,8 +109,21 @@ function FullRoutes() {
 }
 
 function AppContent() {
-  const { loading, initialized, authenticated } = useAuth()
+  const { loading, initialized, authenticated, startupError, retryStartup } = useAuth()
   const { t } = useT()
+
+  if (startupError) {
+    return (
+      <main className="auth-container">
+        <div className="auth-card">
+          <Wordmark size="lg" className="auth-logo" />
+          <p role="alert" className="auth-error">{t.startupUnavailable}</p>
+          <button className="auth-btn" type="button" onClick={retryStartup}>{t.wizardRetry}</button>
+          <div className="auth-lang"><LanguageSelect /></div>
+        </div>
+      </main>
+    )
+  }
 
   if (loading) {
     return (
