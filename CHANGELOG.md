@@ -4,6 +4,13 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261223] - 2026-12-23
+
+- Size reports to the space beside the sidebar and show net worth, monthly cash flow and trends in one row on wide screens.
+- Pair spending rankings, calendars, charts and tables while keeping compact layouts and forms usable.
+- Cover responsive layouts with Playwright and refresh the bilingual release note and demo screenshots.
+
+
 ## [20261222] - 2026-12-22
 
 - Separate net worth from monthly cash flow and keep drill-downs scoped to the selected period.
