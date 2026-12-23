@@ -361,7 +361,7 @@ export default function FidelityView() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <main className="dashboard">
+    <main className="dashboard fidelity-page">
 
       {/* Page header */}
       <div className="investments-header">
@@ -546,7 +546,7 @@ export default function FidelityView() {
             ) : (
               <>
                 <div className="inv-evolution-chart-wrap">
-                  <ResponsiveContainer width="100%" height={360}>
+                  <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={evolutionData} margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                       <XAxis

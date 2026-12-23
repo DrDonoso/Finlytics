@@ -398,13 +398,6 @@
    Transactions full-page view (.tx-*)
    ═══════════════════════════════════════════════════════════════════════ */
 
-.tx-page {
-  padding: var(--space-6) var(--space-page);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
 .tx-page-header {
   display: flex;
   align-items: center;
@@ -559,7 +552,7 @@
 .tx-totals {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--panel-space, var(--space-3));
 }
 
 .tx-total {
@@ -591,6 +584,22 @@
 
 .tx-total--income .tx-total-value { color: var(--income); }
 .tx-total--expense .tx-total-value { color: var(--expense); }
+
+@container workspace (min-width: 2000px) {
+  .ledger-page .tx-page-header { justify-content: start; gap: var(--space-4); }
+  .ledger-page .tx-toolbar { grid-area: 2 / 1 / auto / 4; align-self: center; }
+  .ledger-page .ledger-totals { grid-area: 2 / 4 / auto / -1; }
+  .tx-total { padding: var(--space-5) var(--panel-space); }
+  .stmts-page .month-header:has(+ .stmts-movers-wrap), .stmts-page .month-header + .stmts-movers-wrap {
+    grid-column: span 3;
+  }
+  .stmts-page .month-header { align-content: start; }
+  .stmts-page .month-header > .tx-totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+}
 
 /* ── Responsive — tablet ──────────────────────────────────────── */
 @media (max-width: 768px) {

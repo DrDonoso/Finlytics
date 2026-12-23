@@ -7,7 +7,7 @@
 }
 .card, .kpi-card {
   min-width: 0;
-  padding: var(--space-5) var(--space-6);
+  padding: var(--panel-space, var(--space-5)) var(--panel-space, var(--space-6));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -75,7 +75,7 @@
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: var(--space-4);
+  gap: var(--panel-space, var(--space-4));
 }
 .kpi-label { font-size: var(--text-base); font-weight: 530; color: var(--text-muted); margin-bottom: var(--space-2); }
 .kpi-value { font-size: var(--text-amount); font-weight: 600; line-height: 1.15; letter-spacing: -.04em; }
@@ -87,10 +87,35 @@
 .charts-row, .charts-row-category, .charts-row-full {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--panel-space, var(--space-5));
   min-width: 0;
 }
 .charts-row-full { grid-template-columns: minmax(0, 1fr); }
+.charts-row > .card { display: flex; flex-direction: column; }
+.activity-chart { flex: 0 0 260px; }
+
+@container workspace (min-width: 2000px) {
+  .finances-page > :is(.filter-bar, .period-summary, .summary-loading, .state-box) { grid-column: span 3; }
+  .finances-page > .btn-clear-filters { justify-self: start; }
+  .finances-page .filter-bar { align-content: center; }
+  .finances-page .history-reference { justify-content: start; }
+  /* A long weekly series needs the entire row, unlike a single calendar month. */
+  .finances-page:not(:has(.calendar-weeks)) > .charts-row-category { grid-column: span 4; }
+  .finances-page:not(:has(.calendar-weeks)) > .heatmap-card { grid-column: span 2; }
+  .heatmap-card:has(.calendar-days) { display: flex; flex-direction: column; }
+  .heatmap-card:has(.calendar-days) .heatmap-outer { display: grid; flex: 1; max-height: 460px; }
+  .calendar-days { grid-template-rows: max-content; grid-auto-rows: minmax(44px, 1fr); }
+  .calendar-months { grid-template-columns: repeat(12, minmax(40px, 1fr)); }
+  .analytics-page > .filter-bar { grid-column: span 5; }
+  .analytics-page .filter-bar-body > .filter-group:not(.filter-group-tags) { flex: 1; }
+  .analytics-page .filter-bar .date-range-wrap { flex: 2; }
+  .analytics-page > .flow-switch { grid-column: span 1; align-self: center; }
+  .analytics-page .flow-switch button { flex: 1; }
+  .analytics-page > :is(.charts-row, .cashflow-card) { grid-column: span 3; }
+  .analytics-page .cashflow-card { align-self: start; }
+  .analytics-page .charts-row { grid-template-columns: minmax(0, 1fr); }
+  .analytics-page .activity-chart { flex-grow: 1; max-height: 400px; }
+}
 .spending-ranking { display: flex; flex-direction: column; container-type: inline-size; }
 .spending-ranking ol { list-style: none; margin-bottom: var(--space-3); }
 .rank-head, .rank-row {

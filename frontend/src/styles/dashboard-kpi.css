@@ -1,12 +1,12 @@
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: var(--panel-space, var(--space-4));
 }
-.home-grid > .card { container-type: inline-size; padding-block: var(--space-4); }
+.home-grid > .card { container-type: inline-size; padding-block: var(--panel-space, var(--space-4)); }
 .home-grid .card-header { margin-bottom: var(--space-2); }
-.home-page { padding-block: var(--space-4); gap: var(--space-4); }
-.home-grid .trend-card { padding-bottom: var(--space-2); }
+.home-page { padding-block: var(--panel-space, var(--space-4)); gap: var(--panel-space, var(--space-4)); }
+.home-grid .trend-card { padding-bottom: var(--panel-space, var(--space-2)); }
 .home-grid .card-title { font-size: 19px; }
 .home-grid .card-link { font-size: var(--text-base); font-weight: 560; }
 .onboarding .dashboard-header-actions { margin-top: var(--space-4); }
@@ -203,7 +203,7 @@
 .import-picker-text { flex: 1; display: grid; gap: var(--space-1); }
 .import-picker-name { font-weight: 610; }
 .import-picker-desc, .import-picker-arrow { color: var(--text-muted); font-size: var(--text-sm); }
-.inv-provider-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr)); gap: var(--space-4); }
+.inv-provider-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr)); gap: var(--panel-space, var(--space-4)); }
 .inv-provider-card { display: flex; flex-direction: column; gap: var(--space-2); color: var(--text); }
 .inv-provider-card:hover { border-color: var(--primary); }
 .inv-provider-card__header { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 610; }
@@ -216,6 +216,33 @@
   .home-grid .period-balance { margin-bottom: var(--space-3); }
   .home-grid .net-chart { margin-block: var(--space-1); }
   .home-grid .allocation-track { margin-block: var(--space-2); }
+}
+
+@container workspace (min-width: 2000px) {
+  .home-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    reading-flow: grid-rows;
+  }
+  .home-grid > * { grid-column: span 2; }
+  .home-grid .trend-card { grid-area: 1 / 5 / auto / -1; }
+  .home-grid:has(> .inv-snapshot-card:last-child) > :is(.dashboard-accounts-card, .inv-snapshot-card) {
+    grid-column: span 3;
+  }
+  .home-grid .card-header { margin-bottom: var(--space-4); }
+  .home-grid .period-balance, .home-grid .dashboard-kpi-hero .inv-kpi-card__value { margin-block: auto; }
+  .home-grid .period-values, .dashboard-kpi-breakdown {
+    min-height: 92px;
+    margin-top: var(--space-5);
+    padding-top: var(--space-5);
+  }
+  .home-grid .net-chart { min-height: 168px; margin-bottom: var(--space-3); }
+  .home-grid .net-mark { width: min(48%, 48px); }
+  .home-grid .net-mark .num { font-size: var(--text-sm); }
+  .dashboard-accounts-table :is(th, td) { padding-block: var(--space-3); }
+  .inv-snapshot-provider { min-height: 52px; gap: var(--space-4); }
+  .home-grid .allocation-track, .home-grid .mortgage-progress { margin-block: var(--space-5); }
+  .home-grid .mortgage-snapshot__body { gap: var(--space-6); }
+  .home-grid .mortgage-snapshot__side > div { flex: 1; }
 }
 
 @media (max-width: 1130px) {
