@@ -48,7 +48,7 @@ export default function SpendingByAccount({ data, loading, error, selectedFlow, 
       )}
 
       {!error && !loading && data.length > 0 && (
-        <ResponsiveContainer width="100%" height={Math.max(260, data.length * 56)} className="chart-value-x">
+        <ResponsiveContainer width="100%" height="100%" minHeight={Math.max(260, data.length * 56)} className="activity-chart chart-value-x">
           <BarChart
             data={data}
             layout="vertical"

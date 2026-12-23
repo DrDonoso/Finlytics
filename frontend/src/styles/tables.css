@@ -120,6 +120,13 @@ tbody td { padding: 10px 12px; vertical-align: middle; }
   background: var(--surface);
   box-shadow: -3px 0 4px rgba(0, 0, 0, .025);
 }
+@container workspace (min-width: 2000px) {
+  .tx-table :is(.td-desc, .tx-detail-subline) { max-width: min(22cqi, 640px); }
+  .tx-table .td-merchant, .tx-table .td-tags { max-width: 320px; }
+  .tx-table :is(th, td) { padding-inline: var(--space-5); }
+  .tx-table .td-account, .tx-table .td-merchant { font-size: var(--text-base); }
+  .tx-table tr:is(:hover, :focus-within) td { background: var(--bg); }
+}
 .ledger-list { padding: 0; list-style: none; }
 .ledger-list[aria-busy="true"] { opacity: .6; }
 .ledger-list h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); font-weight: 550; color: var(--text-muted); }

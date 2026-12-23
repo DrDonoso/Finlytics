@@ -911,19 +911,19 @@
 /* ═══════════════════════════════════════════════════════════════════════
    Investments page — Indexa-style Redesign (Blocks 1–3)
    Block 1: inv-summary-card   (replaces 5-KPI row)
-   Block 2: inv-evolution-card (full-width chart + period/toggle controls)
-   Block 3: returns-matrix-card (month × year matrix, ultrawide-capped)
+   Block 2: inv-evolution-card (chart + period/toggle controls)
+   Block 3: returns-matrix-card (month × year matrix)
    Author: Wanda · 2026-07-14 · Vision contract: wanda-investments-redesign.md
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* ── Top row: Block 1 (summary card) + allocation donuts ──────────────── */
-/* Sized by the content box, not the viewport: with the 240px sidebar a    */
+/* Sized by the content box, not the viewport: with the sidebar open a    */
 /* viewport breakpoint left each donut card a quarter of the page and      */
 /* clipped its table. Below 2 × 520px the donuts move under the summary.   */
 .inv-top-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
-  gap: 20px;
+  gap: var(--panel-space, var(--space-5));
   align-items: start;      /* cards sit at natural height — no empty-space stretching */
   min-width: 0;
 }
@@ -1108,12 +1108,10 @@
   flex-wrap: wrap;
 }
 
-/* Chart wrapper: fixed height → ResponsiveContainer height="100%" fills it.
-   Taller than the old 300px chart (now full-width, dominant element). */
+/* Reserve the plot's height even when the parent card has no grid row to fill. */
 .inv-evolution-chart-wrap {
-  flex: 1;
+  flex: 1 0 auto;
   height: 360px;
-  min-height: 280px;
 }
 
 /* CLS guard while data loads */
@@ -1145,8 +1143,6 @@
 
 /* ── Block 3 — Monthly returns matrix ────────────────────────────────── */
 
-/* ULTRAWIDE FIX: cap card width so columns don't stretch on 3440px */
-.returns-matrix-card { max-width: 1100px; }
 .returns-matrix-card .state-box { min-height: 200px; }
 
 /* Card header: title + €/% toggle */
@@ -1283,7 +1279,7 @@
 .inv-donuts-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--panel-space, var(--space-3));
   min-width: 0;
 }
 /* On tablet/mobile each donut becomes full-width */
@@ -1388,7 +1384,7 @@
 .inv-left-col {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--panel-space, var(--space-5));
   min-width: 0;
 }
 
@@ -1415,7 +1411,7 @@
 .inv-kpi-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
+  gap: var(--panel-space, var(--space-3));
   margin-bottom: 0;
 }
 @media (max-width: 600px) {
@@ -1428,7 +1424,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
+  padding: var(--panel-space, var(--space-5));
   box-shadow: var(--shadow);
 }
 .inv-kpi-card__label {
@@ -1479,6 +1475,37 @@
 .asset-allocation .cat-donut-wrap { height: 220px; margin-inline: auto; }
 .asset-allocation .cat-table-wrap { align-self: center; }
 .asset-allocation .cat-table tbody td { padding-block: var(--space-3); }
+@container workspace (min-width: 2000px) {
+  .dashboard > :is(.inv-provider-cards, .asset-allocation) { grid-column: span 3; }
+  .dashboard .inv-provider-card { gap: var(--space-5); }
+  .inv-provider-card .provider-share { margin-left: auto; }
+
+  /* Keep the long tables beside their charts without depending on optional banners. */
+  .indexa-page, .fidelity-page { grid-auto-flow: dense; }
+  .inv-top-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .inv-top-row:has(.returns-matrix-card) { grid-template-columns: minmax(1180px, 1fr) minmax(0, 1fr); }
+  .inv-top-row:has(.returns-matrix-card) > .inv-donuts-row { grid-template-columns: minmax(0, 1fr); }
+  .inv-top-row .cat-chart-layout { gap: var(--panel-space); }
+  .inv-top-row .inv-donut-compact-legend { gap: var(--space-2); }
+  .inv-top-row :is(.inv-donut-legend-name, .inv-donut-legend-pct) { font-size: var(--text-sm); }
+  .indexa-page > :is(.inv-evolution-card, .responsive-holdings) { grid-column: 1 / 5; }
+  .indexa-page > .inv-contributions-card {
+    grid-column: 5 / -1;
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    contain: size;
+  }
+  .inv-contributions-card .contributions { overflow-y: auto; }
+  .inv-contributions-card th { position: sticky; top: 0; }
+  .fidelity-page > :is(.fid-kpi-grid, .fid-currency-note, .inv-evolution-card) { grid-column: 1 / 4; }
+  .fidelity-page > .responsive-holdings { grid-column: 4 / -1; grid-row: span 3; align-self: start; }
+  .fidelity-page:not(:has(.fid-currency-note)) > .responsive-holdings { grid-row: span 2; }
+  .fid-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fid-kpi-grid .kpi-card { display: flex; flex-direction: column; justify-content: center; }
+  .inv-holdings-card .inv-holdings-table { font-size: var(--text-base); }
+  .inv-holdings-card .inv-td-name { max-width: 360px; }
+}
 @container (max-width: 850px) {
   .return-years { display: block; }
   .returns-matrix-wrap { display: none; }

@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "icon": "chart",
+  "link": "/",
+  "es": {
+    "title": "Más espacio para tus finanzas en pantallas anchas",
+    "body": "Inicio muestra el patrimonio, el resultado del mes y la evolución en la misma fila. En pantallas grandes, las tablas y los gráficos se colocan en paralelo para comparar datos sin tener que desplazarte tanto."
+  },
+  "en": {
+    "title": "More room for your finances on wide screens",
+    "body": "Home shows net worth, the monthly result and the six-month trend in one row. On large screens, charts and tables sit side by side so you can compare figures with less scrolling."
+  }
+}

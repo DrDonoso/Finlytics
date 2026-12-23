@@ -25,7 +25,7 @@ export default function AnalyticsPage() {
   const current = isoDate(today).slice(0, 7)
   const currentOnly = history.includes(current) && !history.some(month => month < current)
   return (
-    <main className="dashboard">
+    <main className="dashboard analytics-page">
       <h1 className="tx-page-title">{t.analyticsTitle}</h1>
       {months.isPending ? <div role="status" className="state-box">{t.loading}</div> : (
         <>

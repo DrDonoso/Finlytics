@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Finlytics home page: net worth, monthly result, accounts, six-month trend, investments and mortgage" width="900">
+  <img src="docs/screenshots/home.png" alt="Finlytics on a wide screen: net worth, monthly result and six-month trend above accounts, investments and mortgage" width="900">
 </p>
 
 <p align="center">
@@ -61,6 +61,8 @@ None of the available solutions fit that workflow. **Finlytics was built to be e
 ### 🏠 Home
 
 See net worth across accounts, investments and any included home equity separately from the latest completed month's income, spending, net and savings rate. Comparisons use the preceding calendar month, not the last month that happened to have data. The six-month chart marks gaps and links to each month's transactions through Finances. Account history, missing statements, investment providers and the next mortgage instalment sit below the headline figures.
+
+On wide screens, Home puts net worth, the monthly result and the six-month trend in one row. Finances shows the calendar beside the spending rankings, and Trends places the charts alongside cash flow. The layout adapts to the space left by the sidebar, while forms and Settings stay narrow.
 
 ### 📥 Import & rules
 

@@ -341,14 +341,42 @@ html { scroll-padding-block: var(--topbar-height) var(--chrome-bottom); }
 }
 .bottom-nav-item:focus-visible { outline-offset: -4px; border-radius: 10px; }
 
-.dashboard {
+.dashboard, .tx-page {
+  max-width: 1400px;
+  margin-inline: auto;
   padding: var(--space-6) var(--space-page);
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--panel-space, var(--space-5));
 }
 .dashboard > *, .tx-page > * { min-width: 0; }
-.dashboard, .tx-page { max-width: 1640px; margin-inline: auto; }
+
+/* Measure the space left by the sidebar. Six tracks let reports share halves or thirds. */
+@media (min-width: 1500px) {
+  .app-content { container: workspace / inline-size; }
+}
+@container workspace (min-width: 1500px) {
+  .dashboard, .tx-page {
+    max-width: 1700px;
+    --panel-space: var(--space-6);
+  }
+}
+@container workspace (min-width: 2000px) {
+  .dashboard, .tx-page {
+    max-width: 2200px;
+    padding-block: var(--space-8);
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .dashboard > *, .tx-page > * { grid-column: 1 / -1; }
+}
+@container workspace (min-width: 2600px) {
+  .dashboard, .tx-page {
+    max-width: 2800px;
+    --panel-space: var(--space-8);
+  }
+}
+
 .app-content main h1:not(.sr-only) { font-size: var(--text-title); font-weight: 660; line-height: 1.16; letter-spacing: -.04em; }
 .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .page-heading p, .period-caption { color: var(--text-muted); font-size: var(--text-base); margin-top: var(--space-1); }

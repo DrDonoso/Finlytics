@@ -117,7 +117,7 @@ export default function MortgagePage() {
   const loading = !loadError && (list.isPending || overview.isPending)
 
   return (
-    <main className="dashboard">
+    <main className="dashboard mortgage-page">
       <div className="investments-header mortgage-header">
         <div>
           <h1 className="investments-page-title">{data?.name ?? t.mortgageTitle}</h1>
@@ -328,7 +328,7 @@ export default function MortgagePage() {
           </div>
 
           {/* ── Reconciliation (only when linked) ─────────────────────── */}
-          <div className="card">
+          <div className="card mortgage-reconciliation-card">
             <h2 className="card-title">{t.mortgageReconTitle}</h2>
             {reconciliation.isPending ? (
               <div role="status" className="state-box">{t.loading}</div>

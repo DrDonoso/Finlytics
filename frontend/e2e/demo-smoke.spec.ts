@@ -219,6 +219,79 @@ for (const lang of ['en', 'es']) {
   })
 }
 
+test('Home uses the available width for a third column without stretching the compact layouts', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  const home = page.locator('.home-page')
+  await expect(home.locator('.period-summary')).toBeVisible()
+  await expect(home.locator('.mortgage-snapshot')).toBeVisible()
+
+  const layout = () => home.evaluate(main => {
+    const box = (name: string) => main.querySelector(`.${name}`)!.getBoundingClientRect()
+    const hero = box('dashboard-kpi-hero')
+    const month = box('period-summary')
+    const trend = box('trend-card')
+    const accounts = box('dashboard-accounts-card')
+    const portfolio = box('inv-snapshot-card')
+    const mortgage = box('mortgage-snapshot')
+    return {
+      width: main.clientWidth,
+      available: main.parentElement!.clientWidth,
+      gap: Math.round(month.left - hero.right),
+      threeAcross: trend.top === hero.top && trend.left > month.right,
+      secondRow: accounts.top > hero.bottom && accounts.top === portfolio.top && portfolio.top === mortgage.top,
+      bottom: mortgage.bottom,
+    }
+  })
+  for (const [width, limit, wide] of [[1440, 1400, false], [1920, 1700, false], [2560, 2200, true], [3440, 2800, true]] as const) {
+    await page.setViewportSize({ width, height: 1080 })
+    const sizes = await layout()
+    expect(sizes.width).toBe(Math.min(limit, sizes.available))
+    expect(sizes.threeAcross).toBe(wide)
+    expect(sizes.secondRow).toBe(wide)
+    if (wide) {
+      expect(sizes.gap).toBeGreaterThanOrEqual(24)
+      expect(sizes.bottom).toBeLessThanOrEqual(1080)
+    }
+  }
+  await page.setViewportSize({ width: 2100, height: 1080 })
+  expect((await layout()).threeAcross).toBe(false)
+  await page.locator('.hamburger-btn').click()
+  await expect.poll(async () => (await layout()).threeAcross).toBe(true)
+})
+
+test('wide Finances places the monthly calendar beside rankings but gives longer series a full row', async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await page.goto('/finances')
+  await signIn(page)
+  await expect(page.locator('.calendar-days')).toBeVisible()
+  const positions = () => page.locator('.finances-page').evaluate(main => {
+    const ranking = main.querySelector('.charts-row-category')!.getBoundingClientRect()
+    const calendar = main.querySelector('.heatmap-card')!.getBoundingClientRect()
+    const plot = main.querySelector('.heatmap-outer')!
+    return {
+      beside: calendar.top === ranking.top && calendar.left > ranking.right,
+      below: calendar.top > ranking.bottom && calendar.width === ranking.width,
+      fits: plot.scrollWidth <= plot.clientWidth,
+    }
+  })
+  expect(await positions()).toMatchObject({ beside: true, fits: true })
+  await page.locator('.filter-group-period select').selectOption('6m')
+  await expect(page.locator('.calendar-weeks')).toBeVisible()
+  expect(await positions()).toMatchObject({ below: true, fits: true })
+})
+
+test('the full Indexa returns table fits beside allocations including in euro mode', async ({ page }) => {
+  await page.setViewportSize({ width: 2240, height: 1200 })
+  await page.goto('/investments/indexa-capital')
+  await signIn(page)
+  const table = page.locator('.returns-matrix-wrap')
+  await expect(table).toBeVisible()
+  await page.locator('.returns-matrix-header .inv-toggle-btn').last().click()
+  await expect(table.locator('.private').filter({ hasText: '€' }).first()).toBeVisible()
+  expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
 test('the mobile drawer and disclosure controls work from the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/analytics')

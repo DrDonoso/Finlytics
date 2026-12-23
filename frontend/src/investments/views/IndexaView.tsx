@@ -417,7 +417,7 @@ export default function IndexaView() {
   })()
 
   return (
-    <main className="dashboard">
+    <main className="dashboard indexa-page">
 
       {/* 1. Page header */}
       <div className="investments-header">
@@ -775,7 +775,7 @@ export default function IndexaView() {
             ) : (
               <>
                 <div className="inv-evolution-chart-wrap">
-                  <ResponsiveContainer width="100%" height={360}>
+                  <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={evolutionData} margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                       <XAxis
@@ -924,7 +924,7 @@ export default function IndexaView() {
           {(() => {
             const events = [...(portfolio?.contribution_events ?? [])].reverse()
             return (
-              <div className="card inv-holdings-card">
+              <div className="card inv-holdings-card inv-contributions-card">
                 <h2 className="card-title">{t.invContribTableTitle}</h2>
                 {events.length === 0 ? (
                   <div className="state-box">
