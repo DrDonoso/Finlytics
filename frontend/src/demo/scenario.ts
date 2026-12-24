@@ -27,6 +27,7 @@ import type {
   MortgageScheduleYear, MortgageSummary,
 } from '../api/types'
 import { buildFixedSchedule, frenchPayment } from '../mortgage/calc'
+import { presetRange } from '../utils'
 import { addDays, isoDate } from '../utils/dates'
 import { DEMO_MONTHS, DEMO_SEED } from './config'
 
@@ -281,6 +282,18 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
   })
 
   return withBalance.reverse()
+}
+
+function buildSampleStatement(today: Date, account: Account, lastId: number) {
+  const period = presetRange('lastMonth', today)
+  const charge = (offset: number, day: string, merchant: string, costCents: number, category: string) => ({
+    id: lastId + offset, date: `${period.from.slice(0, 8)}${day}`, merchant, costCents, category,
+  })
+  const market = charge(1, '04', 'Mercado Central', 4260, 'Groceries')
+  const coffee = charge(2, '05', 'Café Central', 1250, 'Dining')
+  const duplicate = { ...coffee, id: lastId + 3 }
+  const suggestion = charge(4, '08', 'Nube Datos', 299, 'Other')
+  return { account, period, rows: [market, coffee, duplicate, suggestion], duplicate, suggestion }
 }
 
 // ─── Investment portfolio (Indexa Capital connector) ──────────────────────────
@@ -774,6 +787,7 @@ export interface DemoScenario {
   categories: Category[]
   tags: Tag[]
   transactions: Transaction[]
+  sampleStatement: ReturnType<typeof buildSampleStatement>
   portfolio: InvestmentPortfolio
   connections: InvestmentConnection[]
   combined: CombinedOverview
@@ -802,10 +816,11 @@ export interface DemoMortgage {
 export function buildScenario(today: Date = new Date()): DemoScenario {
   const rng = makeRng(DEMO_SEED)
 
+  const card = { id: 3, name: ACCOUNT_CARD, type: 'credit', currency: 'EUR', tx_count: 0, account_number_masked: '••••••••••••3971' }
   const accounts: Account[] = [
     { id: 1, name: ACCOUNT_MAIN,    type: 'checking', currency: 'EUR', tx_count: 0, account_number_masked: 'ES••••••••••••••••8102' },
     { id: 2, name: ACCOUNT_SAVINGS, type: 'savings',  currency: 'EUR', tx_count: 0, account_number_masked: 'ES••••••••••••••••6644' },
-    { id: 3, name: ACCOUNT_CARD,    type: 'credit',   currency: 'EUR', tx_count: 0, account_number_masked: '••••••••••••3971' },
+    card,
   ]
 
   const categories: Category[] = CATEGORY_COLORS.map(([name, color], idx) => ({
@@ -830,6 +845,7 @@ export function buildScenario(today: Date = new Date()): DemoScenario {
     categories,
     tags,
     transactions,
+    sampleStatement: buildSampleStatement(today, card, transactions.length),
     portfolio,
     connections: [indexaConnection, espp.connection],
     combined,

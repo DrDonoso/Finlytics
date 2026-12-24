@@ -1,5 +1,7 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import en, { demoGuide as enGuide } from '../src/i18n/en'
+import es, { demoGuide as esGuide } from '../src/i18n/es'
 
 /** What can go wrong without the page showing it: an exception a boundary
  *  swallowed, a chunk that failed to load, or a request the demo does not serve
@@ -36,6 +38,7 @@ const DEGRADED = [
 /** Every route DemoRoutes exposes (App.tsx), and whether it shows amounts. */
 const ROUTES = [
   { path: '/', money: true },
+  { path: '/demo/import', money: true },
   { path: '/finances', money: true },
   { path: '/transactions', money: true },
   { path: '/analytics', money: true },
@@ -119,6 +122,124 @@ for (const lang of ['en', 'es']) {
       expect(cardsRight, `No empty KPI columns at ${width}px`).toBeCloseTo(gridRight, 0)
     }
     await expectAccessible(page)
+  })
+}
+
+async function moneyCents(amount: Locator) {
+  const text = await amount.innerText()
+  expect(text).toContain('€')
+  return Number.parseInt(text.replace(/[^\d-]/g, ''), 10)
+}
+
+test('skipping, restarting and leaving the import walkthrough do not change Home', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  const expense = page.locator('.home-page .period-values .expense')
+  const before = await moneyCents(expense)
+  await page.getByRole('button', { name: enGuide.skip }).click()
+  await page.getByRole('link', { name: enGuide.link }).click()
+  const next = page.getByRole('button', { name: en.wizardNext, exact: true })
+  await next.click()
+  const category = page.getByRole('combobox', { name: /Nube Datos/ })
+  await category.selectOption('Subscriptions')
+  await next.click()
+  await page.getByRole('button', { name: enGuide.omit }).click()
+  await page.getByRole('button', { name: enGuide.restart }).click()
+  await expect(page.locator('.guide-total .num')).toHaveText('€70.59')
+  await next.click()
+  await expect(category).toHaveValue('Other')
+  await page.getByRole('link', { name: enGuide.exit }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('link', { name: enGuide.link })).toBeVisible()
+  expect(await moneyCents(expense)).toBe(before)
+})
+
+for (const [lang, width] of [['en', 1280], ['es', 390]] as const) {
+  test(`guided import updates the same ledger, categories and Home in ${lang} at ${width}px`, async ({ page, problems }) => {
+    const [t, guide] = lang === 'en' ? [en, enGuide] : [es, esGuide]
+    const subscriptions = lang === 'en' ? 'Subscriptions' : 'Suscripciones'
+    await page.setViewportSize({ width, height: 844 })
+    await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)
+    page.on('filechooser', () => problems.push('File chooser opened in guided import'))
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname
+      if (path.startsWith('/api/imports') || (path.startsWith('/api/') && request.method() !== 'GET' && path !== '/api/auth/login')) {
+        problems.push(`Unexpected demo request: ${request.method()} ${path}`)
+      }
+    })
+    page.on('response', response => {
+      if (new URL(response.url()).pathname.startsWith('/api/') && !response.fromServiceWorker()) {
+        problems.push(`API request escaped the demo worker: ${response.url()}`)
+      }
+    })
+    await page.goto('/')
+    await signIn(page, t.authLoginBtn)
+    const home = page.locator('.topbar-logo-link')
+    const expense = page.locator('.home-page .period-values .expense')
+    const net = page.locator('.home-page .period-net')
+    const before = { expense: await moneyCents(expense), net: await moneyCents(net) }
+    await page.getByRole('link', { name: t.viewFinances }).click()
+    const expand = page.locator('.cat-card .card-link')
+    await expand.click()
+    const subscriptionTotal = page.locator('.cat-card .rank-row').filter({ hasText: subscriptions }).locator('.private')
+    const originalSubscriptions = await moneyCents(subscriptionTotal)
+    const monthUrl = page.url()
+    await home.click()
+
+    const tour = page.locator('.guided-import')
+    const next = tour.getByRole('button', { name: t.wizardNext })
+    const confirm = tour.getByRole('button', { name: guide.confirm })
+    const total = tour.getByRole('status')
+    async function reviewCategory() {
+      await expect(tour.locator('h1')).toBeFocused()
+      await expect(tour.locator('input[type=file]')).toHaveCount(0)
+      await expect(tour.getByRole('listitem')).toHaveCount(4)
+      await expect(total.locator('.num')).toHaveText(lang === 'en' ? '€70.59' : '70,59 €')
+      await next.press('Enter')
+      const category = tour.getByRole('combobox', { name: /Nube Datos/ })
+      await expect(category).toBeVisible()
+      await page.keyboard.press('Tab')
+      await expect(category).toBeFocused()
+      await category.selectOption('Subscriptions')
+      await next.press('Enter')
+      await expect(tour.getByRole('listitem').filter({ hasText: 'Nube Datos' })).toContainText(subscriptions)
+      await expect(tour.getByRole('listitem').filter({ hasText: guide.duplicate })).toContainText('Café Central')
+    }
+
+    await page.getByRole('link', { name: guide.start }).press('Enter')
+    await reviewCategory()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await expectAccessible(page)
+    await tour.getByRole('button', { name: guide.omit }).press('Enter')
+    await expect(total).toContainText(guide.expenses(3))
+    await expect(total.locator('.num')).toHaveText(lang === 'en' ? '€58.09' : '58,09 €')
+    await confirm.press('Enter')
+    await tour.getByRole('link', { name: t.viewFinances }).click()
+    await expect(page).toHaveURL(monthUrl)
+    await expand.click()
+    await expect.poll(() => moneyCents(subscriptionTotal)).toBe(originalSubscriptions + 299)
+    await home.click()
+    await expect.poll(() => moneyCents(expense)).toBe(before.expense + 5809)
+    expect(await moneyCents(net)).toBe(before.net - 5809)
+
+    await page.getByRole('link', { name: guide.link }).click()
+    await reviewCategory()
+    await tour.getByRole('button', { name: guide.keep }).click()
+    await expect(total).toContainText(guide.expenses(4))
+    expect(await moneyCents(total.locator('.num'))).toBe(7059)
+    await confirm.click()
+    await tour.getByRole('link', { name: t.btnViewTransactions }).click()
+    await expect(page).toHaveURL(/\/transactions\?from=.*&to=.*&account_id=/)
+    const rows = page.locator('.ledger-entry, .tx-table tbody tr')
+    await expect(rows.filter({ hasText: 'Café Central' })).toHaveCount(2)
+    await expect(rows.filter({ hasText: 'Nube Datos' })).toContainText(subscriptions)
+    await home.click()
+    await expect.poll(() => moneyCents(expense)).toBe(before.expense + 7059)
+    await page.reload()
+    await signIn(page, t.authLoginBtn)
+    await expect(page.getByRole('link', { name: guide.start })).toBeVisible()
+    expect(await moneyCents(expense)).toBe(before.expense)
+    expect(await moneyCents(net)).toBe(before.net)
   })
 }
 

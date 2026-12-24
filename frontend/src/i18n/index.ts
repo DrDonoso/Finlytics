@@ -1,7 +1,7 @@
 import { createContext, createElement, useContext, useState, useCallback, useEffect } from 'react'
 import type { ReactNode } from 'react'
-import es from './es'
-import en from './en'
+import es, { demoGuide as esGuide } from './es'
+import en, { demoGuide as enGuide } from './en'
 
 export type Lang = 'es' | 'en'
 
@@ -1203,6 +1203,38 @@ export interface Dict {
   lastTransaction: string
   ledgerSearch: string
 }
+
+// A separate export lets the production build drop the entire walkthrough.
+export interface DemoGuideDict {
+  start: string
+  skip: string
+  link: string
+  title: string
+  privacy: string
+  statement: string
+  reset: string
+  expenses: (count: number) => string
+  step: (step: number, total: number) => string
+  inspect: string
+  inspectHelp: string
+  category: string
+  categoryHelp: (merchant: string, category: string) => string
+  duplicate: string
+  coffee: string
+  coffeeHelp: (merchant: string) => string
+  omit: string
+  keep: string
+  skipped: string
+  review: string
+  reviewHelp: string
+  confirm: string
+  done: string
+  doneHelp: (month: string) => string
+  exit: string
+  restart: string
+}
+
+export const demoGuide: Record<Lang, DemoGuideDict> = { en: enGuide, es: esGuide }
 
 const ES_LABELS: Record<string, string> = {
   Groceries: 'Alimentación',

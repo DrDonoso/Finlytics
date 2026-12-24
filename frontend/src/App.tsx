@@ -1,6 +1,7 @@
-import { lazy } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router'
+import { lazy, useState } from 'react'
+import { BrowserRouter, Link, Routes, Route, Navigate } from 'react-router'
 import Layout from './components/Layout'
+import { IconFileText } from './components/icons'
 import { WhatsNewLayout } from './whatsNew/WhatsNewLayout'
 import SettingsLayout from './components/SettingsLayout'
 import { Wordmark } from './components/Brand'
@@ -12,9 +13,9 @@ import { AssistantProvider } from './contexts/AssistantContext'
 import { NotificationsProvider } from './contexts/NotificationsContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { PushProvider } from './push/PushContext'
-import { useT } from './i18n'
+import { demoGuide, useT } from './i18n'
 import { IS_DEMO } from './demo/config'
-import { pageChunks } from './routePrefetch'
+import { loadGuidedImport, pageChunks } from './routePrefetch'
 
 // One chunk per page, so the first load does not download every screen (and the
 // chart library) up front. The loaders are shared with routePrefetch.ts, which
@@ -22,6 +23,7 @@ import { pageChunks } from './routePrefetch'
 // pre-login screens stay in the entry chunk: they are what a visitor sees first.
 // Layout owns the Suspense boundary.
 const Dashboard = lazy(pageChunks['/'])
+const GuidedImportPage = loadGuidedImport && lazy(loadGuidedImport)
 const TransactionsPage = lazy(pageChunks['/transactions'])
 const StatementsPage = lazy(pageChunks['/statements'])
 const AnalyticsPage = lazy(pageChunks['/analytics'])
@@ -41,16 +43,28 @@ const NotificationsSettingsPage = lazy(pageChunks['/settings/notifications'])
 const AssistantSettingsPage = lazy(pageChunks['/settings/assistant'])
 const AboutPage = lazy(pageChunks['/settings/about'])
 
-/** Demo builds expose a deliberately reduced surface: read-only views backed by
- *  the synthetic dataset. Everything that imports, deletes, edits configuration
+/** Demo builds expose a deliberately reduced surface backed by the synthetic
+ *  dataset. Everything that uploads, deletes, edits configuration
  *  or asks for third-party credentials is left unrouted, so a stale bookmark
  *  lands on the dashboard instead of a page whose endpoints answer 501. */
 function DemoRoutes() {
+  const { lang } = useT()
+  const guide = demoGuide[lang]
+  const [invited, setInvited] = useState(true)
+  const invitation = (
+    <div className="dashboard-header-actions">
+      <Link className={invited ? 'btn-primary' : 'card-link'} to="/demo/import" onClick={() => setInvited(false)}>
+        <IconFileText size={17} />{invited ? guide.start : guide.link}
+      </Link>
+      {invited && <button type="button" className="card-link" onClick={() => setInvited(false)}>{guide.skip}</button>}
+    </div>
+  )
   return (
     <Routes>
       <Route element={<WhatsNewLayout />}>
       <Route path="/" element={<Layout />}>
-        <Route index element={<Dashboard />} />
+        <Route index element={<Dashboard importAction={invitation} />} />
+        {GuidedImportPage && <Route path="demo/import" element={<GuidedImportPage />} />}
         <Route path="finances" element={<FinancesOverviewPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />

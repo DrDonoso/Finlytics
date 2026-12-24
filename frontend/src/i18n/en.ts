@@ -1,4 +1,4 @@
-import type { Dict } from './index'
+import type { DemoGuideDict, Dict } from './index'
 
 const en: Dict = {
   appSubtitle: 'Personal expense dashboard',
@@ -1228,3 +1228,32 @@ const en: Dict = {
   ledgerSearch: 'Search…',
 }
 export default en
+
+export const demoGuide: DemoGuideDict = {
+  start: 'Try a sample import',
+  skip: 'Skip for now',
+  link: 'Guided import',
+  title: 'Review your first statement',
+  privacy: 'Fictional data · No uploads',
+  statement: 'sample-statement.pdf',
+  reset: 'Reloading the page restores the original demo.',
+  expenses: count => `${count} expenses`,
+  step: (step, total) => `Step ${step} of ${total}`,
+  inspect: 'Check the charges',
+  inspectHelp: 'This simulation starts with a card statement. Check the dates and amounts, then review a suggested category and a possible duplicate.',
+  category: 'Which category fits?',
+  categoryHelp: (merchant, category) => `${merchant} is a monthly payment for cloud storage. Try changing its category to ${category}.`,
+  duplicate: 'Possible duplicate',
+  coffee: 'One coffee or two?',
+  coffeeHelp: merchant => `Both charges at ${merchant} have the same date and amount. If you only paid once, skip the second charge.`,
+  omit: 'Skip duplicate',
+  keep: 'Keep both',
+  skipped: 'Skipped',
+  review: 'Check the total',
+  reviewHelp: 'Confirm to update the demo. Repeating this import replaces only the previous sample transactions.',
+  confirm: 'Confirm sample import',
+  done: 'Demo updated',
+  doneHelp: month => `See how these charges changed your spending by category in ${month}, or check them in the ledger.`,
+  exit: 'Exit walkthrough',
+  restart: 'Restart walkthrough',
+}

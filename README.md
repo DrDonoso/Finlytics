@@ -72,6 +72,8 @@ On wide screens, Home puts net worth, the monthly result and the six-month trend
 - **Duplicate checks** cover existing transactions and overlapping PDFs for the same account. Review or explicitly allow repeats before confirming.
 - **Rules** match on title, detail, amount, account or currency and set a category, merchant or tags — or skip the AI entirely for a known recurring charge. They run on every import, before and after extraction.
 
+In the **public demo**, choose **Try a sample import** on Home to correct a category and decide whether to keep a repeated café charge. Confirm to see the effect in Home, Finances and Transactions. No upload or AI call is needed. Replaying replaces only the sample rows, and reloading resets the demo.
+
 ### 📊 Dashboards
 
 | Page | What it is for |

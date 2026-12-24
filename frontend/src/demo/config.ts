@@ -4,9 +4,8 @@
  * Everything behind `IS_DEMO` is tree-shaken out of a normal production build,
  * so MSW and the synthetic dataset never ship to real users.
  *
- * The demo is deliberately read-mostly: only transaction edits are accepted,
- * and they live in browser memory until the page is reloaded. Nothing is
- * persisted, so every visitor always starts from the same clean scenario.
+ * Only transaction edits and a guided import of the built-in sample change
+ * the ledger. Both live in browser memory until the page is reloaded.
  */
 
 export const IS_DEMO: boolean = import.meta.env.VITE_DEMO === '1'
