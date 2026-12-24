@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261224] - 2026-12-24
+
+- Let visitors review a fictional statement in the public demo (#166)
+
+
 ## [20261223] - 2026-12-23
 
 - Size reports to the space beside the sidebar and show net worth, monthly cash flow and trends in one row on wide screens.
