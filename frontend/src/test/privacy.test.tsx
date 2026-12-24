@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { PrivacyProvider, usePrivacy } from '../contexts/PrivacyContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { createQueryClient } from '../api/queryClient'
+import GuidedImportPage from '../demo/GuidedImportPage'
 import { handlers } from '../demo/handlers'
 import { LanguageProvider } from '../i18n'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -140,6 +141,7 @@ const EURO = /\d[\d.,\s]*€|€\s?\d/
 
 const MONEY_ROUTES: [string, React.ReactNode][] = [
   ['/', <Dashboard key="d" />],
+  ['/demo/import', <GuidedImportPage key="guide" />],
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
   ['/investments', <InvestmentsLandingPage key="i" />],

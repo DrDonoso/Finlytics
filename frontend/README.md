@@ -21,6 +21,8 @@ VITE_USE_MOCK=1 npm run dev
 
 `VITE_USE_MOCK=1` only mocks part of the client. For the complete public demo without a backend, use `npm run dev:demo` and sign in with `demo` / `demo`. Use this synthetic dataset for README screenshots, never a real account.
 
+The guided import on Home (`/demo/import`) reviews a built-in statement for the last completed month. Only confirmation changes the in-memory ledger. The demo does not handle `/api/imports` or accept files.
+
 ## Production build
 
 ```bash

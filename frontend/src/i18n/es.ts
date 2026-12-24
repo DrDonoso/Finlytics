@@ -1,4 +1,4 @@
-import type { Dict } from './index'
+import type { DemoGuideDict, Dict } from './index'
 
 const es: Dict = {
   appSubtitle: 'Dashboard de gastos personales',
@@ -1228,3 +1228,32 @@ const es: Dict = {
   ledgerSearch: 'Buscar…',
 }
 export default es
+
+export const demoGuide: DemoGuideDict = {
+  start: 'Probar una importación de ejemplo',
+  skip: 'Ahora no',
+  link: 'Importación guiada',
+  title: 'Revisa tu primer extracto',
+  privacy: 'Datos ficticios · Sin subir archivos',
+  statement: 'extracto-de-ejemplo.pdf',
+  reset: 'Al recargar la página, la demo vuelve a su estado inicial.',
+  expenses: count => `${count} gastos`,
+  step: (step, total) => `Paso ${step} de ${total}`,
+  inspect: 'Comprueba los cargos',
+  inspectHelp: 'Esta simulación empieza con un extracto de tarjeta. Comprueba las fechas y los importes y después revisa una categoría sugerida y un posible duplicado.',
+  category: '¿Qué categoría encaja mejor?',
+  categoryHelp: (merchant, category) => `${merchant} es un pago mensual por almacenamiento en la nube. Prueba a cambiar su categoría a ${category}.`,
+  duplicate: 'Posible duplicado',
+  coffee: '¿Un café o dos?',
+  coffeeHelp: merchant => `Los dos cargos de ${merchant} tienen la misma fecha y el mismo importe. Si solo pagaste una vez, omite el segundo.`,
+  omit: 'Omitir duplicado',
+  keep: 'Conservar ambos',
+  skipped: 'Omitido',
+  review: 'Comprueba el total',
+  reviewHelp: 'Confirma para actualizar la demo. Si repites la importación, solo se sustituirán los movimientos del ejemplo anterior.',
+  confirm: 'Confirmar importación de ejemplo',
+  done: 'Demo actualizada',
+  doneHelp: month => `Consulta cómo han cambiado tus gastos por categoría en ${month} o revisa los cargos en la lista de transacciones.`,
+  exit: 'Salir de la guía',
+  restart: 'Reiniciar guía',
+}

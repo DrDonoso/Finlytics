@@ -33,6 +33,43 @@ const scenario = buildScenario()
 /** Newest-first, matching the API's default `sort=date&order=desc`. */
 let transactions: Transaction[] = scenario.transactions
 
+export const { sampleStatement } = scenario
+
+export function reviewSampleStatement(category: string, skipDuplicate: boolean) {
+  const { rows, suggestion, duplicate } = sampleStatement
+  const reviewed = rows.map(row => ({
+    ...row,
+    category: row.id === suggestion.id ? category : row.category,
+    skipped: skipDuplicate && row.id === duplicate.id,
+  }))
+  const included = reviewed.filter(row => !row.skipped)
+  const expense = included.reduce((sum, row) => sum + row.costCents, 0) / 100
+  return { rows: reviewed, included, expense }
+}
+
+export function confirmSampleStatement(category: string, skipDuplicate: boolean) {
+  const { account, rows } = sampleStatement
+  const { included } = reviewSampleStatement(category, skipDuplicate)
+  const batch: Transaction[] = included.map(row => ({
+    id: row.id,
+    transaction_date: row.date,
+    amount: -row.costCents / 100,
+    currency: account.currency,
+    account: account.name,
+    description: row.merchant,
+    merchant: row.merchant,
+    category: row.category,
+    category_confidence: null,
+    balance_after: null,
+    tags: [],
+  }))
+
+  // The four reserved IDs survive ledger edits and identify only this example, even on replay.
+  const sampleIds = new Set(rows.map(row => row.id))
+  transactions = [...transactions.filter(tx => !sampleIds.has(tx.id)), ...batch]
+    .sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id)
+}
+
 // ─── Filtering ────────────────────────────────────────────────────────────────
 
 export interface Filters {

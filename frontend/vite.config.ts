@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, normalizePath, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // npm sets npm_package_version when running via `npm run ...`
@@ -21,6 +21,22 @@ function dropPublicFile(outDir: string, file: string): Plugin {
     apply: 'build',
     async closeBundle() {
       await rm(resolve(outDir, file), { force: true })
+    },
+  }
+}
+
+/** Check emitted chunks, including lazy pages, rather than relying on minified fixture text. */
+function rejectDemoData(): Plugin {
+  return {
+    name: 'finlytics:reject-demo-data',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue
+        const demo = file.moduleIds.find(id =>
+          /\/src\/demo\/(scenario|store|handlers|browser|GuidedImportPage)\./.test(normalizePath(id)))
+        if (demo) this.error(`Demo-only module in production chunk ${file.fileName}: ${demo}`)
+      }
     },
   }
 }
@@ -104,7 +120,7 @@ export default defineConfig(({ mode }) => {
       react(),
       ...(isDemo
         ? [emitStaticHostConfig(outDir), dropPublicFile(outDir, 'sw.js')]
-        : [dropPublicFile(outDir, 'mockServiceWorker.js')]),
+        : [rejectDemoData(), dropPublicFile(outDir, 'mockServiceWorker.js')]),
     ],
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),

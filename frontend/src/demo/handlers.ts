@@ -109,8 +109,8 @@ const transactions = [
     }))
   }),
 
-  // The one write the demo accepts. It mutates the shared store, so the edit is
-  // immediately reflected in every KPI and chart — not just in the table row.
+  // The only ledger write exposed over HTTP. The guided import applies the
+  // built-in example directly to this same store, never through an upload route.
   http.patch('/api/transactions/:id', async ({ params, request }) => {
     const id = Number(params.id)
     const patch = await request.json()

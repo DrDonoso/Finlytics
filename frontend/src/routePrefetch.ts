@@ -4,6 +4,10 @@ import { PLUGIN_VIEW_REGISTRY } from './investments/registry'
 
 type Chunk = () => Promise<unknown>
 
+export const loadGuidedImport = import.meta.env.VITE_DEMO === '1'
+  ? () => import('./demo/GuidedImportPage')
+  : undefined
+
 /**
  * Every lazily loaded page, keyed by its route pattern. App.tsx builds its lazy()
  * components from these same loaders, so a prefetch and the navigation after it
@@ -11,6 +15,7 @@ type Chunk = () => Promise<unknown>
  */
 export const pageChunks = {
   '/': () => import('./pages/Dashboard'),
+  ...(loadGuidedImport && { '/demo/import': loadGuidedImport }),
   '/finances': () => import('./pages/FinancesOverviewPage'),
   '/transactions': () => import('./pages/TransactionsPage'),
   '/analytics': () => import('./pages/AnalyticsPage'),

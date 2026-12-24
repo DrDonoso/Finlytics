@@ -19,6 +19,7 @@ import { createQueryClient } from '../api/queryClient'
 import Layout from '../components/Layout'
 import SettingsLayout from '../components/SettingsLayout'
 import { ThemeProvider } from '../contexts/ThemeContext'
+import GuidedImportPage from '../demo/GuidedImportPage'
 import { handlers } from '../demo/handlers'
 import { LanguageProvider } from '../i18n'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -67,6 +68,7 @@ afterEach(() => {
 /** Routes exposed by DemoRoutes in App.tsx. */
 const DEMO_ROUTES: [string, React.ReactNode][] = [
   ['/', <Dashboard key="d" />],
+  ['/demo/import', <GuidedImportPage key="guide" />],
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
   ['/analytics', <AnalyticsPage key="a" />],

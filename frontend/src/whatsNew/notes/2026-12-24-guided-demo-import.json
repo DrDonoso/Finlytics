@@ -1,0 +1,12 @@
+{
+  "kind": "new",
+  "icon": "sparkles",
+  "es": {
+    "title": "Prueba la importación guiada en la demo pública",
+    "body": "Desde Inicio, revisa un extracto ficticio, cambia una categoría y decide si un cargo está duplicado. Confirma para ver cómo cambian los gastos del mes. No necesitas subir archivos y al recargar la página se restablece la demo."
+  },
+  "en": {
+    "title": "Try a guided import in the public demo",
+    "body": "From Home, review a fictional statement, change a category and decide whether a charge is a duplicate. Confirm to see how the month's spending changes. No file upload is needed, and reloading the page resets the demo."
+  }
+}

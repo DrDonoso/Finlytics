@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
   useAccounts, useByAccount, useByMonth, useCombinedOverview, useMortgageNetWorth,
@@ -54,7 +55,7 @@ function MonthlyNet({ data, start }: { data: MonthSummary[]; start: string }) {
   )
 }
 
-export default function Dashboard() {
+export default function Dashboard({ importAction }: { importAction?: ReactNode }) {
   const { t, locale } = useT()
   const today = useToday()
   const { notifications } = useNotifications()
@@ -100,7 +101,7 @@ export default function Dashboard() {
           <h1>{t.navHome}</h1>
           <p>{new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(today)}</p>
         </div>
-        {!firstUse && <ImportLauncher />}
+        {!firstUse && (importAction ?? <ImportLauncher />)}
       </div>
       {firstUse && (
         <div className="card onboarding">
