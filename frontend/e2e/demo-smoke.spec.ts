@@ -41,6 +41,7 @@ const ROUTES = [
   { path: '/demo/import', money: true },
   { path: '/finances', money: true },
   { path: '/transactions', money: true },
+  { path: '/budgets', money: true },
   { path: '/analytics', money: true },
   { path: '/subscriptions', money: true },
   { path: '/investments', money: true },
@@ -308,6 +309,50 @@ test('the assistant answers from the demo data', async ({ page }) => {
 })
 
 for (const lang of ['en', 'es']) {
+  test(`budgets show the overrun, history and exact ledger on mobile in ${lang}`, async ({ page }) => {
+    const t = lang === 'en' ? en : es
+    await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'))
+    await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)
+    await page.goto('/budgets')
+    await signIn(page, t.authLoginBtn)
+    await expect(page.locator('.budget-row')).toHaveCount(3)
+    expect(await moneyCents(page.locator('.budget-spent'))).toBe(67000)
+    expect(await moneyCents(page.locator('.budget-total .private').last())).toBe(75000)
+    const over = page.locator('.budget-row[data-state="over"]')
+    await expect(over).toContainText(t.budgets.over)
+    await expect(over).toContainText('110')
+    expect(await moneyCents(over.locator('.budget-result .private'))).toBe(1500)
+    await expect(page.getByRole('button', { name: t.budgets.edit })).toHaveCount(0)
+    await expect(page.locator('#budget-alerts')).toHaveCount(0)
+    for (const width of [1280, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+    await expectAccessible(page)
+    await page.locator('.privacy-btn').click()
+    await expect(over.locator('.budget-result .private')).toHaveCSS('filter', 'blur(7px)')
+    await page.getByRole('button', { name: t.budgets.suggestions }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(t.filterCategory).selectOption('1')
+    await expect(dialog.locator('dd .private')).toHaveCount(4)
+    await expect(dialog.getByRole('button', { name: t.tableSaveRow })).toHaveCount(0)
+    await expectAccessible(page)
+    await page.keyboard.press('Escape')
+    await page.locator('.privacy-btn').click()
+    await over.getByRole('link').click()
+    await expect(page).toHaveURL(/\/transactions\?from=2026-12-01&to=2026-12-31/)
+    await expect(page.locator('.ledger-entry')).toHaveCount(1)
+    expect(await moneyCents(page.locator('.tx-total--expense .private'))).toBe(16500)
+    await page.locator('.ledger-entry').click()
+    await page.locator('dialog .btn-primary').click()
+    await page.locator('dialog .amount-cell input').fill('150')
+    await page.locator('dialog .btn-primary').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.goBack()
+    await expect(page.locator('.budget-row[data-state="reached"]')).toContainText(t.budgets.reached)
+    expect(await moneyCents(page.locator('.budget-spent'))).toBe(65500)
+  })
+
   test(`subscription agenda and history are read-only and accessible in ${lang}`, async ({ page }) => {
     const t = lang === 'en' ? en : es
     await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'))

@@ -65,6 +65,7 @@ async def get_overview(
     to_date: date | None = None,
     account_id: int | None = None,
     category_id: int | None = None,
+    currency: str | None = None,
     tags: list[str] | None = None,
     flow: Literal["expense", "income"] | None = None,
     description: str | None = None,
@@ -83,6 +84,7 @@ async def get_overview(
         to_date=to_date,
         account_id=account_id,
         category_id=category_id,
+        currency=currency,
         tags=tags,
         flow=flow,
         description=description,
@@ -111,6 +113,7 @@ async def get_overview(
         to_date=to_date,
         account_id=account_id,
         category_id=category_id,
+        currency=currency,
         tags=tags,
         flow=flow,
         description=description,
@@ -121,16 +124,8 @@ async def get_overview(
     )
     top_row = (await session.execute(top_stmt)).one_or_none()
 
-    # Currency: specific account's currency, or EUR as default
-    currency = "EUR"
-    if account_id is not None:
-        acc_currency = (
-            await session.execute(
-                select(Account.currency).where(Account.id == account_id)
-            )
-        ).scalar_one_or_none()
-        if acc_currency:
-            currency = acc_currency
+    if currency is None and account_id is not None:
+        currency = await session.scalar(select(Account.currency).where(Account.id == account_id))
 
     return {
         "total_expense": total_expense,
@@ -141,8 +136,23 @@ async def get_overview(
             {"name": top_row.name, "amount": float(top_row.amount)}
             if top_row else None
         ),
-        "currency": currency,
+        "currency": currency or "EUR",
     }
+
+
+def _category_expenses():
+    return (
+        select(
+            Category.id.label("category_id"),
+            Category.name.label("category"),
+            func.sum(-Transaction.amount).label("amount"),
+            func.count(Transaction.id).label("count"),
+        )
+        .select_from(Transaction)
+        .join(Category, Transaction.category_id == Category.id)
+        .where(Transaction.amount < 0)
+        .group_by(Category.id, Category.name)
+    )
 
 
 async def get_by_category(
@@ -158,17 +168,7 @@ async def get_by_category(
 ) -> list[CategorySummaryRow]:
     """Expenses by category, sorted descending by magnitude."""
     stmt = _apply_filters(
-        select(
-            Category.id.label("category_id"),
-            Category.name.label("category"),
-            func.sum(-Transaction.amount).label("amount"),
-            func.count(Transaction.id).label("count"),
-        )
-        .select_from(Transaction)
-        .join(Category, Transaction.category_id == Category.id)
-        .where(Transaction.amount < 0)
-        .group_by(Category.id, Category.name)
-        .order_by(func.sum(-Transaction.amount).desc()),
+        _category_expenses().order_by(func.sum(-Transaction.amount).desc()),
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,

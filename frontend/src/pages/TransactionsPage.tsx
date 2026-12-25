@@ -1,5 +1,4 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import type { SummaryParams } from '../api/types'
 import { useAccounts, useCategories, useTags, useOverview } from '../api/queries'
 import { useT, categoryLabel, formatDate, DEFAULT_TAG_COLOR, tagTextColor } from '../i18n'
@@ -22,7 +21,6 @@ function openRange(): DateRange {
 
 export default function TransactionsPage() {
   const { t, lang } = useT()
-  const queryClient = useQueryClient()
   const { filters, setFilters } = useUrlFilters(openRange)
 
   const EMPTY: never[] = useMemo(() => [], [])
@@ -55,6 +53,7 @@ export default function TransactionsPage() {
     to:          filters.to   || undefined,
     account_id:  filters.account_id,
     category_id: filters.category_id,
+    currency:    filters.currency,
     tags:        filters.tags.length > 0 ? filters.tags : undefined,
     flow:        filters.flow,
     description: filters.description,
@@ -87,6 +86,8 @@ export default function TransactionsPage() {
   const activeFilterCount = (filters.from || filters.to ? 1 : 0)
     + (filters.account_id !== undefined ? 1 : 0)
     + (filters.category_id !== undefined ? 1 : 0)
+    + (filters.currency ? 1 : 0)
+    + (filters.exclude_system ? 1 : 0)
     + filters.tags.length
     + (filters.amount_min !== undefined ? 1 : 0)
     + (filters.amount_max !== undefined ? 1 : 0)
@@ -250,6 +251,12 @@ export default function TransactionsPage() {
               onRemove={() => setFilters(f => ({ ...f, flow: undefined }))}
             />
           )}
+          {filters.currency && (
+            <FilterChip label={filters.currency} onRemove={() => setFilters(f => ({ ...f, currency: undefined }))} />
+          )}
+          {filters.exclude_system && (
+            <FilterChip label={t.filterExcludeSystem} onRemove={() => setFilters(f => ({ ...f, exclude_system: undefined }))} />
+          )}
           {filters.account_id !== undefined && (
             <FilterChip
               label={activeAccountName ?? `${t.filterAccount} · ${filters.account_id}`}
@@ -356,7 +363,6 @@ export default function TransactionsPage() {
         amountMax={filters.amount_max}
         merchant={filters.merchant}
         hideInternalFilters
-        onEditSuccess={() => queryClient.invalidateQueries({ queryKey: ['summary'] })}
       />
     </main>
   )

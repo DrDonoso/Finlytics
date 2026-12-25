@@ -20,7 +20,7 @@ import { useIsCompactNav } from '../hooks/useMediaQuery'
 import {
   IconMenu, IconHome, IconWallet, IconReceipt, IconChartLine, IconFileText,
   IconTrendingUp, IconSettings, IconChevronDown, IconUser, IconLogout,
-  IconBuilding, IconAlert, IconSparkles, IconCalendar,
+  IconBuilding, IconAlert, IconSparkles, IconCalendar, IconChartPie,
 } from './icons'
 
 const LS_COLLAPSED = 'finlytics_sidebar_collapsed'
@@ -77,7 +77,7 @@ export default function Layout() {
   }
 
   // ── Finances accordion ───────────────────────────────────────────────────
-  const isOnFinances = ['/finances', '/transactions', '/analytics', '/subscriptions', '/statements']
+  const isOnFinances = ['/finances', '/transactions', '/analytics', '/budgets', '/subscriptions', '/statements']
     .some(p => location.pathname.startsWith(p))
   const [financesExpanded, setFinancesExpanded] = useExpandedWhenActive(isOnFinances, isOnFinances || !compactNav)
 
@@ -235,6 +235,10 @@ export default function Layout() {
                 <NavLink to="/analytics" className={navLinkClass}>
                   <IconChartLine size={17} className="nav-icon" />
                   <span className="nav-label">{t.navAnalytics}</span>
+                </NavLink>
+                <NavLink to="/budgets" className={navLinkClass}>
+                  <IconChartPie size={17} className="nav-icon" />
+                  <span className="nav-label">{t.budgets.title}</span>
                 </NavLink>
                 <NavLink to="/subscriptions" className={navLinkClass}>
                   <IconCalendar size={17} className="nav-icon" />

@@ -150,6 +150,15 @@ export const IconStore = make('IconStore', <>
   <path d="M4.6 11.4v7a1.6 1.6 0 0 0 1.6 1.6h11.6a1.6 1.6 0 0 0 1.6-1.6v-7" />
 </>)
 
+export const IconDining = make('IconDining', <>
+  <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 3c-3.5 2-4.5 6-4.5 10H19M19 3v18" />
+</>)
+
+export const IconPlayCircle = make('IconPlayCircle', <>
+  <circle cx="12" cy="12" r="9" />
+  <path d="m10 8 6 4-6 4z" />
+</>)
+
 export const IconBuilding = make('IconBuilding', <>
   <rect x="4.4" y="3" width="15.2" height="18" rx="1.8" />
   <path d="M8.4 7.4h2M13.6 7.4h2M8.4 11.4h2M13.6 11.4h2" />

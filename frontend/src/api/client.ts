@@ -22,6 +22,7 @@ import type {
   MortgageCharts, MortgageReconciliation, MortgagePrepayment, MortgagePrepaymentInput,
   MortgageSimulation, MortgageSimulationRequest, MortgageNetWorth, EuriborSeries,
   MortgagePaymentCandidates, WhatsNewState,
+  BudgetLimit, BudgetOverview, BudgetSuggestion,
   RecurringCreate, RecurringOverview, RecurringStatus, RecurringSuggestion, RecurringTerms,
 } from './types'
 import {
@@ -171,6 +172,32 @@ export async function getTags(): Promise<Tag[]> {
 export async function getTransactions(params?: TransactionsParams): Promise<TransactionPage> {
   if (USE_MOCK) return mockGetTransactions(params)
   return apiFetch<TransactionPage>(buildUrl('/api/transactions', params as Record<string, unknown>))
+}
+
+const BUDGETS = '/api/budgets'
+
+export function getBudgets(month: string): Promise<BudgetOverview> {
+  return apiFetch(buildUrl(BUDGETS, { month }))
+}
+
+export function getBudgetSuggestions(month: string): Promise<BudgetSuggestion[]> {
+  return apiFetch(buildUrl(`${BUDGETS}/suggestions`, { month }))
+}
+
+export function putBudgetLimit(month: string, category: number, limit: BudgetLimit) {
+  return apiFetch<{ category_id: number }>(`${BUDGETS}/${month}/${category}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(limit),
+  })
+}
+
+export function deleteBudgetLimit(month: string, category: number) {
+  return apiFetch<{ category_id: number }>(`${BUDGETS}/${month}/${category}`, { method: 'DELETE' })
+}
+
+export function putBudgetAlerts(enabled: boolean) {
+  return apiFetch<{ enabled: boolean }>(`${BUDGETS}/alerts`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
+  })
 }
 
 const RECURRING = '/api/recurring-payments'

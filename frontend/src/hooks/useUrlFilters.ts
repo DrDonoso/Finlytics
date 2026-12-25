@@ -9,7 +9,7 @@ export type FiltersUpdate =
   | ((prev: TransactionsViewFilters) => TransactionsViewFilters)
 
 const FILTER_KEYS = new Set([
-  'from', 'to', 'account_id', 'category_id', 'tag', 'flow', 'merchant', 'q', 'min', 'max', 'day',
+  'from', 'to', 'account_id', 'category_id', 'currency', 'exclude_system', 'tag', 'flow', 'merchant', 'q', 'min', 'max', 'day',
 ])
 
 export function isIsoDate(value: string): boolean {
@@ -59,6 +59,9 @@ export function parseFilters(params: URLSearchParams, defaults: DateRange): Tran
   if (accountId !== undefined) filters.account_id = accountId
   const categoryId = readId(params, 'category_id')
   if (categoryId !== undefined) filters.category_id = categoryId
+  const currency = params.get('currency')
+  if (currency && /^[A-Z]{3}$/.test(currency)) filters.currency = currency
+  if (params.get('exclude_system') === 'true') filters.exclude_system = true
   const flow = params.get('flow')
   if (flow === 'expense' || flow === 'income') filters.flow = flow
   const merchant = readText(params, 'merchant')
@@ -86,6 +89,8 @@ export function serializeFilters(filters: TransactionsViewFilters, defaults: Dat
   }
   if (filters.account_id !== undefined) params.set('account_id', String(filters.account_id))
   if (filters.category_id !== undefined) params.set('category_id', String(filters.category_id))
+  if (filters.currency) params.set('currency', filters.currency)
+  if (filters.exclude_system) params.set('exclude_system', 'true')
   for (const tag of filters.tags) params.append('tag', tag)
   if (filters.flow) params.set('flow', filters.flow)
   if (filters.merchant) params.set('merchant', filters.merchant)

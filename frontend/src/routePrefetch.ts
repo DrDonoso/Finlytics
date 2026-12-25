@@ -18,6 +18,7 @@ export const pageChunks = {
   ...(loadGuidedImport && { '/demo/import': loadGuidedImport }),
   '/finances': () => import('./pages/FinancesOverviewPage'),
   '/transactions': () => import('./pages/TransactionsPage'),
+  '/budgets': () => import('./pages/BudgetsPage'),
   '/subscriptions': () => import('./pages/SubscriptionsPage'),
   '/analytics': () => import('./pages/AnalyticsPage'),
   '/statements': () => import('./pages/StatementsPage'),

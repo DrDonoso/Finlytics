@@ -3,6 +3,7 @@ import type { GlobalFilters, SummaryParams } from '../api/types'
 import { deleteStatementMonth, downloadStatementOriginal } from '../api/client'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  refreshLedgerSummaries,
   queryKeys,
   useAccounts, useCategories, useTags,
   useStatementMonths, useStatementOriginals,
@@ -208,7 +209,7 @@ export default function StatementsPage() {
   // After delete or import: refresh months, summaries, originals and the table.
   function refreshMonthData() {
     queryClient.invalidateQueries({ queryKey: ['statements'] })
-    queryClient.invalidateQueries({ queryKey: ['summary'] })
+    refreshLedgerSummaries(queryClient)
     queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts })
     queryClient.invalidateQueries({ queryKey: queryKeys.mortgages })
@@ -445,11 +446,6 @@ export default function StatementsPage() {
           allTags={allTags}
           pageSize={25}
           hideInternalFilters
-          onEditSuccess={() => {
-            // Editing a transaction changes the current month's KPIs (and the previous month's in deltas).
-            queryClient.invalidateQueries({ queryKey: ['summary', 'overview'] })
-            queryClient.invalidateQueries({ queryKey: ['summary', 'by-category'] })
-          }}
           headerAction={
             <button
               type="button"

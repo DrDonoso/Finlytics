@@ -27,6 +27,7 @@ import { ToastProvider } from '../contexts/ToastContext'
 import AboutPage from '../pages/AboutPage'
 import AnalyticsPage from '../pages/AnalyticsPage'
 import AppearancePage from '../pages/AppearancePage'
+import BudgetsPage from '../pages/BudgetsPage'
 import Dashboard from '../pages/Dashboard'
 import FinancesOverviewPage from '../pages/FinancesOverviewPage'
 import InvestmentsLandingPage from '../pages/InvestmentsLandingPage'
@@ -72,6 +73,7 @@ const DEMO_ROUTES: [string, React.ReactNode][] = [
   ['/demo/import', <GuidedImportPage key="guide" />],
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
+  ['/budgets', <BudgetsPage key="budgets" />],
   ['/analytics', <AnalyticsPage key="a" />],
   ['/subscriptions', <SubscriptionsPage key="bills" />],
   ['/investments', <InvestmentsLandingPage key="i" />],

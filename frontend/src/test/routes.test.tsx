@@ -28,6 +28,7 @@ import AnalyticsPage from '../pages/AnalyticsPage'
 import AppearancePage from '../pages/AppearancePage'
 import AssistantSettingsPage from '../pages/AssistantSettingsPage'
 import BackupPage from '../pages/BackupPage'
+import BudgetsPage from '../pages/BudgetsPage'
 import CategoriesPage from '../pages/CategoriesPage'
 import ConnectorsPage from '../pages/ConnectorsPage'
 import Dashboard from '../pages/Dashboard'
@@ -61,6 +62,7 @@ vi.mock('../api/client', () => {
     getTags: empty([]),
     getRules: empty([]),
     getTransactions: empty({ items: [], total: 0, limit: 50, offset: 0 }),
+    getBudgets: empty({ month: '2026-12', groups: [], alerts_enabled: false }),
     getRecurringPayments: empty({ today: '2026-12-23', month: '2026-12-01', series: [], totals: [] }),
     getRecurringSuggestions: empty([]),
     getOverview: empty(EMPTY_OVERVIEW),
@@ -171,6 +173,7 @@ const ROUTES: [string, React.ReactNode][] = [
   ['/', <Dashboard key="d" />],
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
+  ['/budgets', <BudgetsPage key="budgets" />],
   ['/analytics', <AnalyticsPage key="a" />],
   ['/subscriptions', <SubscriptionsPage key="bills" />],
   ['/statements', <StatementsPage key="s" />],

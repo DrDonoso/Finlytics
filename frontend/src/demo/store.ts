@@ -19,6 +19,7 @@
 
 import type {
   Account, AccountSummary, CashflowSummary, Category, CategorySummary,
+  BudgetCategory, BudgetOverview, BudgetSuggestion,
   CombinedOverview, DaySummary, FidelityEvolution, FidelityKpis, FidelityLots,
   FidelityReminderResponse, InvestmentConnection, InvestmentPortfolio,
   MerchantSummary, MonthSummary, MortgageSimulation, Overview, SummaryMonths,
@@ -26,6 +27,7 @@ import type {
 } from '../api/types'
 import type { FixedSchedulePrepayment } from '../mortgage/calc'
 import { buildFixedSchedule } from '../mortgage/calc'
+import { monthRange } from '../utils'
 import { addDays, isoDate } from '../utils/dates'
 import { buildScenario, dayInMonth, INSURANCE_NOTICE_DAYS } from './scenario'
 
@@ -80,6 +82,7 @@ export interface Filters {
   day?: string
   account_id?: number
   category_id?: number
+  currency?: string
   tags?: string[]
   flow?: string
   description?: string
@@ -108,6 +111,7 @@ export function applyFilters(rows: Transaction[], f: Filters): Transaction[] {
 
   return rows.filter(tx => {
     if (tx.is_system) return false
+    if (f.currency && tx.currency !== f.currency) return false
     if (f.from && tx.transaction_date < f.from) return false
     if (f.to && tx.transaction_date > f.to) return false
     if (f.day && tx.transaction_date !== f.day) return false
@@ -279,6 +283,65 @@ export function recurringSuggestions(): RecurringSuggestion[] {
   return [{ ...power, suggestion_key: 'power', amount: prices[1], variable: true }]
 }
 
+// ─── Monthly category budgets ─────────────────────────────────────────────────
+
+const currentMonth = isoDate(today).slice(0, 7)
+
+function budgetCoverage(month: string) {
+  const range = monthRange(month)
+  const rows = applyFilters(transactions, range)
+  let complete = month < currentMonth
+  let missing = 0
+  for (const account of scenario.accounts) {
+    const history = transactions.filter(tx => tx.account === account.name && !tx.is_system)
+    const first = history[history.length - 1]?.transaction_date
+    if (!first || first > range.to) continue
+    if (!rows.some(tx => tx.account === account.name)) missing++
+    if (first > range.from || history[0].transaction_date < range.to) complete = false
+  }
+  return {
+    complete: complete && missing === 0 && rows.length > 0, missing_accounts: missing,
+    first_date: rows[rows.length - 1]?.transaction_date ?? null,
+    last_date: rows[0]?.transaction_date ?? null,
+    latest_date: transactions[0]?.transaction_date ?? null,
+  }
+}
+
+export function budgets(month = currentMonth): BudgetOverview {
+  const result: BudgetOverview = { month, alerts_enabled: false, groups: [] }
+  if (!summaryMonths().months.slice(-3).includes(month)) return result
+  const limits = new Map([['Groceries', month === currentMonth ? 400 : 450], ['Dining', 200], ['Entertainment', 150]])
+  const actuals = byCategory(monthRange(month))
+  const categories = scenario.categories.flatMap((category): BudgetCategory[] => {
+    const limit = limits.get(category.name)
+    if (!limit) return []
+    const spent = actuals.find(item => item.category_id === category.id)?.amount ?? 0
+    return [{
+      category_id: category.id, limit, spent, remaining: cents(limit - spent), used_pct: spent * 100 / limit,
+      status: spent > limit ? 'over' : spent === limit ? 'reached' : spent * 100 > limit * 80 ? 'near' : 'under',
+    }]
+  })
+  const limit = categories.reduce((total, item) => total + item.limit, 0)
+  const spent = cents(categories.reduce((total, item) => total + (item.spent ?? 0), 0))
+  result.groups.push({ ...budgetCoverage(month), currency: 'EUR', categories, spent, limit, remaining: cents(limit - spent) })
+  return result
+}
+
+export function budgetSuggestions(month = currentMonth): BudgetSuggestion[] {
+  const earlier = summaryMonths().months.filter(key => key < month && key < currentMonth).reverse()
+  const selected = earlier.filter(key => budgetCoverage(key).complete).slice(0, 3)
+  if (!selected.length) return []
+  const skipped = earlier.indexOf(selected[selected.length - 1]) + 1 - selected.length
+  const periods = selected.map(key => ({ month: key, rows: byCategory(monthRange(key)) }))
+  return scenario.categories.flatMap(category => {
+    const history = periods.map(period => ({
+      month: period.month, spent: period.rows.find(row => row.category_id === category.id)?.amount ?? 0,
+    }))
+    const amount = cents(history.reduce((total, item) => total + item.spent, 0) / history.length)
+    return amount > 0 ? [{ category_id: category.id, amount, currency: 'EUR', history, skipped_months: skipped }] : []
+  })
+}
+
 // ─── Aggregates ───────────────────────────────────────────────────────────────
 
 export function overview(f: Filters): Overview {
@@ -299,7 +362,7 @@ export function overview(f: Filters): Overview {
     net: cents(income - expense),
     num_transactions: rows.length,
     top_category: top ? { name: top[0], amount: cents(top[1]) } : null,
-    currency: 'EUR',
+    currency: f.currency ?? 'EUR',
   }
 }
 

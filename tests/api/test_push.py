@@ -264,6 +264,7 @@ async def test_each_alert_type_can_be_muted(factory) -> None:
             {"source": "modelo720", "enabled": True},
             {"source": "renewal", "enabled": True},
             {"source": "price_increase", "enabled": True},
+            {"source": "budget", "enabled": True},
         ]
         resp = await device.patch(
             "/api/notifications/preferences", json={"source": "espp", "enabled": False}
@@ -274,6 +275,7 @@ async def test_each_alert_type_can_be_muted(factory) -> None:
             {"source": "modelo720", "enabled": True},
             {"source": "renewal", "enabled": True},
             {"source": "price_increase", "enabled": True},
+            {"source": "budget", "enabled": True},
         ]
         await device.patch(
             "/api/notifications/preferences", json={"source": "espp", "enabled": True}

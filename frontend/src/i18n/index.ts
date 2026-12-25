@@ -156,6 +156,7 @@ export interface Dict {
   securityLogoutOthersDone: string
   // ── Flow filter ───────────────────────────────────────────────────────────
   filterExpenseOnly: string
+  filterExcludeSystem: string
   filterIncomeOnly: string
   // ── Appearance / Theme ────────────────────────────────────────────────────
   settingsSubAppearance: string
@@ -650,6 +651,41 @@ export interface Dict {
   settingsGroupApp: string
   // ── Nav restructure — Finanzas group ──────────────────────────────────────
   navFinances: string
+  budgets: {
+    title: string
+    edit: string
+    add: string
+    heading: string
+    of: string
+    left: string
+    over: string
+    reached: string
+    overspent: (count: number) => string
+    partial: string
+    dates: (from: string, to: string) => string
+    latest: (date: string) => string
+    missing: (count: number) => string
+    noData: string
+    empty: string
+    start: string
+    alerts: string
+    nearTitle: string
+    reachedTitle: string
+    scope: string
+    choose: string
+    limit: string
+    suggestions: string
+    average: string
+    explanation: string
+    skipped: (count: number) => string
+    noSuggestion: string
+    useSuggestion: string
+    invalidCurrency: string
+    saved: string
+    remove: string
+    removePrompt: (category: string, month: string) => string
+    removed: string
+  }
   bills: {
     nav: string
     shortNav: string

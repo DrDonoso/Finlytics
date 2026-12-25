@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import type { Account, AccountCreatePayload } from '../api/types'
 import { deleteAccount, patchAccount, createAccount } from '../api/client'
-import { useAccounts, queryKeys } from '../api/queries'
+import { useAccounts, queryKeys, refreshLedgerSummaries } from '../api/queries'
 import { errorMessage } from '../api/errors'
 import Modal from '../components/Modal'
 import { useToast } from '../contexts/ToastContext'
@@ -47,8 +47,8 @@ export default function AccountsPage() {
     try {
       const result = await deleteAccount(target.id)
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.recurring })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications, exact: true })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+      refreshLedgerSummaries(queryClient)
       setDeleteTarget(null)
       showToast(t.accountsDeleteToast(target.name, result.deleted))
     } catch (e) {

@@ -1,0 +1,13 @@
+{
+  "kind": "new",
+  "icon": "wallet",
+  "link": "/budgets",
+  "en": {
+    "title": "Monthly limits for the categories you choose",
+    "body": "Set a limit by hand or review a suggestion from past spending. See the dates covered, what’s left and which charges put a category over budget. Turn on alerts at 80% and 100% for the current month."
+  },
+  "es": {
+    "title": "Límites mensuales para las categorías que elijas",
+    "body": "Fija un límite o revisa una sugerencia basada en tus gastos anteriores. Consulta las fechas de los datos, cuánto queda y qué cargos hicieron que superaras el límite. Activa los avisos al llegar al 80 % y al 100 % en el mes en curso."
+  }
+}

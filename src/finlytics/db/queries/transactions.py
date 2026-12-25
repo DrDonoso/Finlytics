@@ -53,6 +53,8 @@ async def get_transactions(
     to_date: date | None = None,
     account_id: int | None = None,
     category_id: int | None = None,
+    currency: str | None = None,
+    exclude_system: bool = False,
     tags: list[str] | None = None,
     flow: Literal["expense", "income"] | None = None,
     description: str | None = None,
@@ -106,13 +108,14 @@ async def get_transactions(
         to_date=to_date,
         account_id=account_id,
         category_id=category_id,
+        currency=currency,
         tags=tags,
         flow=flow,
         description=description,
         amount_min=amount_min,
         amount_max=amount_max,
         merchant=merchant,
-        exclude_system=False,
+        exclude_system=exclude_system,
     )
 
     total: int = (

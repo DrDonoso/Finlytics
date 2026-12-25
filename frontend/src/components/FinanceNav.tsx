@@ -1,14 +1,16 @@
 import { NavLink, useLocation } from 'react-router'
-import type { GlobalFilters } from '../api/types'
+import type { GlobalFilters, TransactionsViewFilters } from '../api/types'
 import { IS_DEMO } from '../demo/config'
 import { useIsCompactNav } from '../hooks/useMediaQuery'
 import { serializeFilters } from '../hooks/useUrlFilters'
 import { useT } from '../i18n'
 
-export function financeLink(path: '/transactions' | '/finances' | '/analytics', filters: GlobalFilters) {
+export function financeLink(path: '/transactions' | '/finances' | '/analytics', filters: TransactionsViewFilters) {
   const { from, to, day, account_id, category_id, flow, tags, merchant } = filters
   const params = serializeFilters({
     from: day || from, to: day || to, account_id, category_id, tags, flow,
+    currency: path === '/transactions' ? filters.currency : undefined,
+    exclude_system: path === '/transactions' ? filters.exclude_system : undefined,
     merchant: path === '/analytics' ? undefined : merchant,
   }, { from: '', to: '' })
   // Keep explicit dates even when they happen to match today's default.
@@ -32,6 +34,7 @@ export default function FinanceNav({ filters }: { filters?: GlobalFilters }) {
       {destinations.map(([path, title]) => (
         <NavLink key={path} to={location.pathname === path ? location : filters ? financeLink(path, filters) : path}>{title}</NavLink>
       ))}
+      <NavLink to={location.pathname === '/budgets' ? location : '/budgets'}>{t.budgets.title}</NavLink>
       <NavLink to={location.pathname === '/subscriptions' ? location : '/subscriptions'}>{t.bills.shortNav}</NavLink>
       {!IS_DEMO && <NavLink to="/statements">{t.navStatements}</NavLink>}
     </nav>
