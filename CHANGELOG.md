@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261225.02] - 2026-12-25
+
+- Keep sticky columns highlighted with transaction and mortgage rows (#168)
+
+
 ## [20261225] - 2026-12-25
 
 - Track recurring bills and subscriptions with renewal and price alerts (#167)
