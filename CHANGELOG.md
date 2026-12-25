@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261225] - 2026-12-25
+
+- Track recurring bills and subscriptions with renewal and price alerts (#167)
+
+
 ## [20261224] - 2026-12-24
 
 - Let visitors review a fictional statement in the public demo (#166)
