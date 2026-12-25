@@ -6,6 +6,7 @@ accounts                    – one row per bank/broker (BBVA, Indexa Capital, �
 categories                  – taxonomy of spending categories; is_base=True → seed data
 import_runs                 – one row per statement-file import; holds import stats
 transactions                – core ledger; dedup_hash enforces idempotent ingestion
+category_budgets            – monthly category limits, never snapshots of spending
 recurring_payments          – personal billing schedules and dismissed patterns, never ledger rows
 tags                        – free-form labels; M:N with transactions via transaction_tags
 transaction_tags            – join table for Transaction ↔ Tag many-to-many
@@ -50,6 +51,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -83,6 +85,7 @@ class User(Base):
     # Ids of the "what's new" notes the user has read (see api/whats_new.py); NULL until the
     # interface records any, which is how a new user skips notes written before they existed.
     whats_new_seen: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    budget_alerts_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -323,6 +326,21 @@ class Transaction(Base):
             f"<Transaction id={self.id} date={self.transaction_date} "
             f"amount={self.amount} desc={self.description[:30]!r}>"
         )
+
+
+class CategoryBudget(Base):
+    __tablename__ = "category_budgets"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    month: Mapped[date] = mapped_column(Date, primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_budget_amount"),
+        CheckConstraint(func.extract("day", month) == 1, name="ck_budget_month"),
+    )
 
 
 class RecurringPayment(Base):

@@ -10,7 +10,7 @@
  * requesting the same data used to fire two requests.
  */
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UseQueryResult } from '@tanstack/react-query'
+import type { QueryClient, UseQueryResult } from '@tanstack/react-query'
 
 import {
   getAccounts,
@@ -22,6 +22,8 @@ import {
   getAssistantStatus,
   getAssistantSuggestions,
   getAssistantUsage,
+  getBudgets,
+  getBudgetSuggestions,
   getByAccount,
   getByCategory,
   getByDay,
@@ -75,6 +77,8 @@ import type {
   AssistantStatus,
   AssistantSuggestions,
   AssistantUsage,
+  BudgetOverview,
+  BudgetSuggestion,
   CashflowSummary,
   Category,
   CategorySummary,
@@ -84,7 +88,6 @@ import type {
   FidelityEvolution,
   FidelityKpis,
   FidelityLots,
-  GlobalFilters,
   InvestmentConnection,
   InvestmentPlugin,
   InvestmentPortfolio,
@@ -118,6 +121,7 @@ import type {
   Tag,
   TransactionPage,
   TransactionsParams,
+  TransactionsViewFilters,
 } from './types'
 
 /**
@@ -162,6 +166,9 @@ export const queryKeys = {
   transactionsAll: ['transactions'] as const,
   transactions: (params: TransactionsParams) => ['transactions', params] as const,
   // Ledger edits, rule applications and statement deletions invalidate ['summary'].
+  budgets: ['summary', 'budgets'] as const,
+  budgetMonth: (month: string) => ['summary', 'budgets', month] as const,
+  budgetSuggestions: (month: string) => ['summary', 'budgets', month, 'suggestions'] as const,
   recurring: ['summary', 'recurring'] as const,
   recurringMonth: (month?: string) => ['summary', 'recurring', 'month', month ?? null] as const,
   recurringSuggestions: ['summary', 'recurring', 'suggestions'] as const,
@@ -194,6 +201,11 @@ export const queryKeys = {
   mortgagePaymentCandidates: (amount: number | null) =>
     ['mortgages', 'payment-candidates', amount] as const,
   euribor: ['mortgages', 'euribor'] as const,
+}
+
+export function refreshLedgerSummaries(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: ['summary'] })
+  void client.invalidateQueries({ queryKey: queryKeys.notifications, exact: true })
 }
 
 // ── Catalogs ─────────────────────────────────────────────────────────────────
@@ -307,10 +319,10 @@ export function useOverviewMonths(): UseQueryResult<SummaryMonths> {
 
 // ── Transactions ─────────────────────────────────────────────────────────────
 
-export function firstLedgerPage(filters: GlobalFilters) {
-  const { from, to, account_id, category_id, tags, flow, merchant, day } = filters
+export function firstLedgerPage(filters: TransactionsViewFilters) {
+  const { from, to, account_id, category_id, currency, exclude_system, tags, flow, merchant, day } = filters
   return {
-    from, to, account_id, category_id, tags: tags.length ? tags : undefined, flow, merchant, day,
+    from, to, account_id, category_id, currency, exclude_system, tags: tags.length ? tags : undefined, flow, merchant, day,
     sort: 'date', order: 'desc', limit: 10, offset: 0,
   } satisfies TransactionsParams
 }
@@ -405,6 +417,20 @@ export function useFidelityLots(): UseQueryResult<FidelityLots> {
   return useQuery({
     queryKey: queryKeys.fidelityLots,
     queryFn: getFidelityLots,
+  })
+}
+
+export function useBudgets(month: string): UseQueryResult<BudgetOverview> {
+  return useQuery({
+    queryKey: queryKeys.budgetMonth(month),
+    queryFn: () => getBudgets(month),
+  })
+}
+
+export function useBudgetSuggestions(month: string): UseQueryResult<BudgetSuggestion[]> {
+  return useQuery({
+    queryKey: queryKeys.budgetSuggestions(month),
+    queryFn: () => getBudgetSuggestions(month),
   })
 }
 

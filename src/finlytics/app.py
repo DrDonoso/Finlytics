@@ -14,6 +14,7 @@ Route layout:
 
   ── Data (PROTECTED — require valid session cookie) ──────────────────────────
   /api/accounts           — list bank/broker accounts
+  /api/budgets            — monthly category limits, spending and suggestions
   /api/categories         — list spending categories
   /api/transactions       — paginated transaction ledger
   /api/recurring-payments — recurring bills, subscriptions and estimated charges
@@ -57,6 +58,7 @@ from finlytics.api.accounts import router as accounts_router
 from finlytics.api.assistant import router as assistant_router
 from finlytics.api.auth import router as auth_router
 from finlytics.api.backup import router as backup_router
+from finlytics.api.budgets import router as budgets_router
 from finlytics.api.categories import router as categories_router
 from finlytics.api.deps import get_current_user
 from finlytics.api.fidelity import router as fidelity_router
@@ -201,6 +203,7 @@ _auth = [Depends(get_current_user)]
 app.include_router(accounts_router,      prefix="/api", dependencies=_auth)
 app.include_router(assistant_router,     prefix="/api", dependencies=_auth)
 app.include_router(backup_router,        prefix="/api", dependencies=_auth)
+app.include_router(budgets_router,       prefix="/api", dependencies=_auth)
 app.include_router(categories_router,    prefix="/api", dependencies=_auth)
 app.include_router(rules_router,         prefix="/api", dependencies=_auth)
 app.include_router(statements_router,    prefix="/api", dependencies=_auth)

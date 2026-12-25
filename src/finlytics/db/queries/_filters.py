@@ -84,6 +84,7 @@ def _apply_filters(
     day: date | None = None,
     account_id: int | None = None,
     category_id: int | None = None,
+    currency: str | None = None,
     tags: list[str] | None = None,
     flow: Literal["expense", "income"] | None = None,
     description: str | None = None,
@@ -133,6 +134,8 @@ def _apply_filters(
         stmt = stmt.where(Transaction.account_id == account_id)
     if category_id is not None:
         stmt = stmt.where(Transaction.category_id == category_id)
+    if currency is not None:
+        stmt = stmt.where(func.upper(Transaction.currency) == currency)
     if tags:
         tags_norm = [t.strip().lower() for t in tags]
         stmt = stmt.where(

@@ -242,14 +242,25 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
     const scale = isCurrentMonth ? Math.max(0.2, lastDay / daysInMonth(year, month0)) : 1
     const times = (n: number) => Math.max(1, Math.round(n * scale))
 
-    variable(times(rng.int(7, 11)), -96, -14, 'Groceries', ACCOUNT_MAIN, MERCHANTS.groceries, m => `Compra en ${m}`)
-    variable(times(rng.int(3, 7)), -48, -9, 'Dining', ACCOUNT_CARD, MERCHANTS.dining, m => `Consumición en ${m}`)
+    if (isCurrentMonth) {
+      // The budget example lives in the ledger so edits and drill-downs always agree.
+      const posted = (day: number) => dayInMonth(year, month0, Math.min(day, lastDay))
+      push(posted(2), -126.50, 'Compra semanal', 'Groceries', ACCOUNT_MAIN, MERCHANTS.groceries[0])
+      push(posted(10), -84.30, 'Compra semanal', 'Groceries', ACCOUNT_MAIN, MERCHANTS.groceries[2])
+      push(posted(19), -109.20, 'Compra semanal', 'Groceries', ACCOUNT_MAIN, MERCHANTS.groceries[3])
+      push(posted(8), -65, 'Cena', 'Dining', ACCOUNT_CARD, MERCHANTS.dining[1])
+      push(posted(15), -120, 'Comida familiar', 'Dining', ACCOUNT_CARD, MERCHANTS.dining[4])
+      push(posted(23), -165, 'Entradas de teatro', 'Entertainment', ACCOUNT_CARD, MERCHANTS.entertainment[1])
+    } else {
+      variable(times(rng.int(7, 11)), -96, -14, 'Groceries', ACCOUNT_MAIN, MERCHANTS.groceries, m => `Compra en ${m}`)
+      variable(times(rng.int(3, 7)), -48, -9, 'Dining', ACCOUNT_CARD, MERCHANTS.dining, m => `Consumición en ${m}`)
+    }
     variable(times(rng.int(2, 5)), -32, -1.8, 'Transport', ACCOUNT_MAIN, MERCHANTS.transport, m => `Billete ${m}`)
     variable(times(rng.int(1, 3)), -72, -38, 'Fuel', ACCOUNT_MAIN, MERCHANTS.fuel, m => `Repostaje en ${m}`)
     variable(times(rng.int(1, 3)), -85, -12, 'Shopping', ACCOUNT_CARD, MERCHANTS.shopping, m => `Compra en ${m}`)
 
     if (rng.chance(0.55)) variable(1, -68, -11, 'Health', ACCOUNT_MAIN, MERCHANTS.health, m => `Pago en ${m}`)
-    if (rng.chance(0.45)) variable(1, -54, -9, 'Entertainment', ACCOUNT_CARD, MERCHANTS.entertainment, m => `Entrada ${m}`)
+    if (!isCurrentMonth && rng.chance(0.45)) variable(1, -54, -9, 'Entertainment', ACCOUNT_CARD, MERCHANTS.entertainment, m => `Entrada ${m}`)
     if (rng.chance(0.18)) variable(1, -420, -95, 'Travel', ACCOUNT_CARD, MERCHANTS.travel, m => `Reserva ${m}`)
     if (rng.chance(0.30)) {
       const day = rng.int(1, lastDay)

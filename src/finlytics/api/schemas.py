@@ -872,6 +872,64 @@ class CombinedOverviewOut(BaseModel):
     partial: bool = False
 
 
+# ── Category budgets ─────────────────────────────────────────────────────────
+
+class BudgetLimitIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+
+
+class BudgetAlerts(BaseModel):
+    enabled: bool = Field(strict=True)
+
+
+class BudgetSaved(BaseModel):
+    category_id: int
+
+
+class BudgetCategoryOut(BaseModel):
+    category_id: int
+    limit: float
+    spent: float | None
+    used_pct: float | None
+    remaining: float | None
+    status: Literal["unknown", "under", "near", "reached", "over"]
+
+
+class BudgetGroupOut(BaseModel):
+    currency: str
+    limit: float
+    spent: float | None
+    remaining: float | None
+    first_date: date | None
+    last_date: date | None
+    latest_date: date | None
+    complete: bool
+    missing_accounts: int
+    categories: list[BudgetCategoryOut]
+
+
+class BudgetOverviewOut(BaseModel):
+    month: str
+    alerts_enabled: bool
+    groups: list[BudgetGroupOut]
+
+
+class BudgetMonthOut(BaseModel):
+    month: str
+    spent: float
+
+
+class BudgetSuggestionOut(BaseModel):
+    category_id: int
+    currency: str
+    amount: float
+    history: list[BudgetMonthOut]
+    skipped_months: int
+
+
 # ── Recurring payments ────────────────────────────────────────────────────────
 
 class RecurringTerms(BaseModel):

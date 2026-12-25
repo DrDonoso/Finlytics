@@ -19,6 +19,7 @@ import { ToastProvider } from '../contexts/ToastContext'
 import Layout from '../components/Layout'
 import PrivacyToggle from '../components/PrivacyToggle'
 
+import BudgetsPage from '../pages/BudgetsPage'
 import Dashboard from '../pages/Dashboard'
 import FinancesOverviewPage from '../pages/FinancesOverviewPage'
 import InvestmentsLandingPage from '../pages/InvestmentsLandingPage'
@@ -145,6 +146,7 @@ const MONEY_ROUTES: [string, React.ReactNode][] = [
   ['/demo/import', <GuidedImportPage key="guide" />],
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
+  ['/budgets', <BudgetsPage key="budgets" />],
   ['/subscriptions', <SubscriptionsPage key="bills" />],
   ['/investments', <InvestmentsLandingPage key="i" />],
   ['/mortgage', <MortgagePage key="m" />],

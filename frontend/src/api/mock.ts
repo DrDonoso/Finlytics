@@ -119,11 +119,10 @@ const RAW: Transaction[] = [
 
 // ─── Filter helper ────────────────────────────────────────────────────────────
 
-function filterTxns(params?: {
-  from?: string; to?: string; account_id?: number; category_id?: number; tags?: string[]; flow?: 'expense' | 'income'
-  description?: string; amount_min?: number; amount_max?: number; merchant?: string
-}): Transaction[] {
+function filterTxns(params?: TransactionsParams): Transaction[] {
   return RAW.filter(t => {
+    if (params?.currency && t.currency !== params.currency) return false
+    if (params?.exclude_system && t.is_system) return false
     if (params?.from && t.transaction_date < params.from) return false
     if (params?.to   && t.transaction_date > params.to)   return false
     if (params?.account_id !== undefined) {
@@ -253,7 +252,7 @@ export function mockGetOverview(params?: SummaryParams): Promise<Overview> {
     net:           round2(total_income - total_expense),
     num_transactions: txns.length,
     top_category,
-    currency: 'EUR',
+    currency: params?.currency ?? 'EUR',
   })
 }
 

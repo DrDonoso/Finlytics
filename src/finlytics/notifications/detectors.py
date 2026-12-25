@@ -23,6 +23,8 @@ from typing import Protocol, runtime_checkable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from finlytics import budgets
+from finlytics.db.queries import budgets as budget_queries
 from finlytics.recurring.service import snapshots
 
 log = logging.getLogger(__name__)
@@ -318,6 +320,42 @@ class PriceIncreaseDetector:
         return alerts
 
 
+class BudgetDetector:
+    id = "budget"
+    is_condition = True
+
+    async def evaluate(
+        self, db: AsyncSession, user_id: int, *, today: date,
+    ) -> list[DetectedNotification]:
+        owner = await budget_queries.owner(db, user_id, lock=True)
+        if not owner.budget_alerts_enabled:
+            return []
+        month = today.replace(day=1)
+        rows = await budgets.actuals(db, user_id, month)
+        if not rows:
+            return []
+        history = await budget_queries.alert_history(db, user_id, month)
+        alerts = []
+        for row in rows:
+            used = row.used_pct
+            if used < 80:
+                continue
+            threshold = 100 if used >= 100 else 80
+            prefix = budget_queries.alert_prefix(month, row.category.id)
+            key = f"{prefix}{threshold}"
+            # Never replay a resolved crossing or send a late 80% after a jump to 100%.
+            if history.get(key) or (threshold == 80 and f"{prefix}100" in history):
+                continue
+            alerts.append(DetectedNotification(
+                source=self.id, type=f"budget_{threshold}",
+                severity="info" if threshold == 80 else "warning",
+                dedup_key=key, title_key=f"notif.budget_{threshold}", body_key="notif.budget",
+                body_args={"category": row.category.name, "name_es": row.category.name_es},
+                action_link=f"/budgets?month={month:%Y-%m}",
+            ))
+        return alerts
+
+
 # ── Registry ──────────────────────────────────────────────────────────────────
 
 REGISTRY: list[Detector] = [
@@ -326,6 +364,7 @@ REGISTRY: list[Detector] = [
     Modelo720Detector(),
     RenewalDetector(),
     PriceIncreaseDetector(),
+    BudgetDetector(),
 ]
 """All active detectors.  Append a new Detector instance here to add a
 notification type — the orchestrator discovers it automatically."""

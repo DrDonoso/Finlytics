@@ -277,6 +277,60 @@ export interface BonusOut {
   start_date: string | null
 }
 
+export interface BudgetAlerts {
+  enabled: boolean
+}
+
+export interface BudgetCategoryOut {
+  category_id: number
+  limit: number
+  remaining: number | null
+  spent: number | null
+  status: 'unknown' | 'under' | 'near' | 'reached' | 'over'
+  used_pct: number | null
+}
+
+export interface BudgetGroupOut {
+  categories: BudgetCategoryOut[]
+  complete: boolean
+  currency: string
+  first_date: string | null
+  last_date: string | null
+  latest_date: string | null
+  limit: number
+  missing_accounts: number
+  remaining: number | null
+  spent: number | null
+}
+
+export interface BudgetLimitIn {
+  amount: number | string
+  currency: string
+}
+
+export interface BudgetMonthOut {
+  month: string
+  spent: number
+}
+
+export interface BudgetOverviewOut {
+  alerts_enabled: boolean
+  groups: BudgetGroupOut[]
+  month: string
+}
+
+export interface BudgetSaved {
+  category_id: number
+}
+
+export interface BudgetSuggestionOut {
+  amount: number
+  category_id: number
+  currency: string
+  history: BudgetMonthOut[]
+  skipped_months: number
+}
+
 export interface ByAccountRow {
   account: string
   currency: string

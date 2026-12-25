@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Rule, RuleConditions, RuleInput, DescriptionMode, AmountSign, Category, Tag } from '../api/types'
 import { createRule, updateRule, applyRule } from '../api/client'
-import { queryKeys, useRulePreview } from '../api/queries'
+import { queryKeys, refreshLedgerSummaries, useRulePreview } from '../api/queries'
 import { errorMessage } from '../api/errors'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useT, categoryLabel } from '../i18n'
@@ -239,7 +239,7 @@ export default function RuleFormModal({
       setApplying(false)
       // An interrupted response need not mean that the write was rolled back.
       void client.invalidateQueries({ queryKey: queryKeys.transactionsAll })
-      void client.invalidateQueries({ queryKey: ['summary'] })
+      refreshLedgerSummaries(client)
       void client.invalidateQueries({ queryKey: queryKeys.tags })
       void client.invalidateQueries({ queryKey: queryKeys.categories })
       void client.invalidateQueries({ queryKey: queryKeys.mortgages })

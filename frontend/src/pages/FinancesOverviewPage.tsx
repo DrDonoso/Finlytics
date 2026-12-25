@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
 import type { SummaryParams } from '../api/types'
 import {
   firstLedgerPage, useAccounts, useByAccount, useByCategory, useByMerchant, useCategories, useOverview, useTags, useTransactions,
@@ -22,7 +21,6 @@ import { defaultRange, type DateRange } from '../utils'
 
 export default function FinancesOverviewPage() {
   const { t, lang } = useT()
-  const client = useQueryClient()
   const { filters, setFilters, defaults } = useUrlFilters(defaultRange)
   const [beforeZoom, setBeforeZoom] = useState<DateRange | null>(null)
   const accounts = useAccounts().data ?? []
@@ -124,7 +122,6 @@ export default function FinancesOverviewPage() {
         globalFilters={filters} accounts={accounts} categories={categories} allTags={tags}
         hideInternalFilters
         headerAction={<Link className="card-link" to={transactionUrl}>{t.btnViewTransactions} <IconArrowRight size={15} /></Link>}
-        onEditSuccess={() => void client.invalidateQueries({ queryKey: ['summary'] })}
       />
       <div className="history-reference">
         {t.dashboardAllAccounts}

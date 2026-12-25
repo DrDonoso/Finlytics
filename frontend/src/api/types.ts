@@ -67,6 +67,8 @@ export interface TransactionsParams {
   to?: string
   account_id?: number
   category_id?: number
+  currency?: string
+  exclude_system?: boolean
   limit?: number
   offset?: number
   tags?: string[]
@@ -85,6 +87,7 @@ export interface SummaryParams {
   to?: string
   account_id?: number
   category_id?: number
+  currency?: string
   tags?: string[]
   flow?: 'expense' | 'income'
   description?: string
@@ -566,6 +569,8 @@ export interface GlobalFilters {
 
 /** Superset of GlobalFilters used by the Transactions full-page view. */
 export interface TransactionsViewFilters extends GlobalFilters {
+  currency?: string
+  exclude_system?: boolean
   description?: string
   amount_min?: number
   amount_max?: number
@@ -815,6 +820,47 @@ export interface CombinedOverview {
   providers: CombinedOverviewProvider[]
   /** A connected provider could not be valued, so the totals leave it out. */
   partial: boolean
+}
+
+// ─── Category budgets ────────────────────────────────────────────────────────
+
+export interface BudgetLimit {
+  amount: number
+  currency: string
+}
+
+export interface BudgetCategory {
+  category_id: number
+  limit: number
+  spent: number | null
+  used_pct: number | null
+  remaining: number | null
+  status: 'unknown' | 'under' | 'near' | 'reached' | 'over'
+}
+
+export interface BudgetGroup {
+  currency: string
+  limit: number
+  spent: number | null
+  remaining: number | null
+  first_date: string | null
+  last_date: string | null
+  latest_date: string | null
+  complete: boolean
+  missing_accounts: number
+  categories: BudgetCategory[]
+}
+
+export interface BudgetOverview {
+  month: string
+  alerts_enabled: boolean
+  groups: BudgetGroup[]
+}
+
+export interface BudgetSuggestion extends BudgetLimit {
+  category_id: number
+  history: { month: string; spent: number }[]
+  skipped_months: number
 }
 
 // ─── Recurring payments ───────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Account, Category, GlobalFilters, Tag, Transaction, TransactionPage, TransactionsParams } from '../api/types'
 import { IS_DEMO } from '../demo/config'
 import { updateTransaction } from '../api/client'
-import { firstLedgerPage, queryKeys, useTransactions } from '../api/queries'
+import { firstLedgerPage, queryKeys, refreshLedgerSummaries, useTransactions } from '../api/queries'
 import { errorMessage } from '../api/errors'
 import { useT, categoryLabel, formatDate, DEFAULT_TAG_COLOR, tagTextColor } from '../i18n'
 import CategorySelect from './CategorySelect'
@@ -32,7 +32,6 @@ interface Props {
   amountMax?: number
   merchant?: string
   hideInternalFilters?: boolean
-  onEditSuccess?: () => void
   headerAction?: ReactNode
 }
 
@@ -45,7 +44,7 @@ interface EditData {
   merchant: string
 }
 
-export default function TransactionsTable({ globalFilters, accounts, categories, allTags, pageSize, description, amountMin, amountMax, merchant, hideInternalFilters, onEditSuccess, headerAction }: Props) {
+export default function TransactionsTable({ globalFilters, accounts, categories, allTags, pageSize, description, amountMin, amountMax, merchant, hideInternalFilters, headerAction }: Props) {
   const { t, lang, locale, formatCurrency, formatNumber } = useT()
   const showToast = useToast()
   const queryClient = useQueryClient()
@@ -141,6 +140,7 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
       current && { ...current, items: current.items.map(item => (item.id === updated.id ? updated : item)) },
     )
     void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll, refetchType: 'none' })
+    refreshLedgerSummaries(queryClient)
   }
 
   // ── Edit helpers
@@ -183,7 +183,6 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
       replaceRow(updated)
       setEditingId(null)
       setEditData(null)
-      onEditSuccess?.()
     } catch {
       setSaveError(t.tableSaveError)
     } finally {
@@ -542,7 +541,6 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
           onSaved={updated => {
             replaceRow(updated)
             setDetailTx(null)
-            onEditSuccess?.()
           }}
         />
       )}

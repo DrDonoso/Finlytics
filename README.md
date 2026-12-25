@@ -81,8 +81,13 @@ In the **public demo**, choose **Try a sample import** on Home to correct a cate
 | **Finances** (`/finances`) | Period totals, ranked spending by category and merchant, and a calendar with keyboard and touch navigation. Open matching transactions without losing your filters. |
 | **Transactions** (`/transactions`) | The full ledger opens on all history. Edit inline on desktop, or select a day-grouped entry on smaller screens to see its details and actions. |
 | **Trends** (`/analytics`) | Six completed months by default, daily activity for one month, account comparison and cash flow as a ranked list or a Sankey diagram. |
+| **Budgets** (`/budgets`) | Monthly limits for selected categories, spending to date, remaining amounts and overruns. Open a category to see its matching charges. |
 | **Subscriptions and bills** (`/subscriptions`) | Upcoming charges by month, confirmed annual costs and monthly averages by currency, and price history linked to the ledger. |
 | **Statements** (`/statements`) | Monthly import history, category changes and original PDFs. Deletion shows the month, account scope and affected row count before you confirm. |
+
+In **Finances → Budgets**, pick a month and enter a limit for any category, even before the first import. Changes apply only to that month. Spending includes debits across all accounts in the limit's currency, excluding opening balances. Refunds count as income, as in Finances. Totals never mix currencies or include categories without limits. The dates show what has actually been recorded: a partial month's remaining amount is not a live bank balance.
+
+**Suggested limits** average up to three earlier completed months. Finlytics estimates coverage from transaction dates: each account tracked in that currency must have activity in the month and history spanning both boundaries. A missing or incomplete month is skipped; a covered month with no spending in that category counts as zero. Review the months, edit the amount and save to accept it. No suggestion is applied automatically.
 
 In **Finances → Subscriptions**, review the transactions behind a suggestion, correct it before confirming, or dismiss it. Finlytics looks for similar debits on the same account in the same currency over the last three years, without calling an AI provider. It needs three matching cycles (two for annual bills), allows for posting dates to shift around month-end and never confirms a payment for you. You can also enter a bill manually, even before the first charge.
 
@@ -146,11 +151,13 @@ The counterweight to the investments side: the first **liability** the app model
 
 ### 🔔 Notifications
 
-Detectors run in the background for missing monthly statements, overdue ESPP uploads, the yearly Modelo 720 check, renewals and price increases. Alerts appear in the in-app bell (read/dismissed state follows you across devices) and, optionally, outside the app. Configure delivery in **Settings → Notifications**:
+Detectors run in the background for missing monthly statements, overdue ESPP uploads, the yearly Modelo 720 check, renewals, price increases and budget thresholds. Alerts appear in the in-app bell (read/dismissed state follows you across devices) and, optionally, outside the app. Configure delivery in **Settings → Notifications**:
 
 - **Push notifications** to your phone or computer, even with Finlytics closed. Turn them on per device; a new alert arrives at once, and the statements missing on the 1st of a month arrive as one notification. Tapping it opens the right page and marks those alerts as read, and the installed app's icon shows how many are unread. *Send a test notification* checks the whole chain.
 - **Telegram**: connect a bot and the same reminders arrive there too.
 - **Which alerts to send**: turn each type off for push and Telegram alike; the bell always shows them all.
+
+**Budget alerts** start off. Enable them in **Finances → Budgets** for the current month. Each category can trigger one alert at 80% and one at 100%. If one update crosses both, only the 100% alert fires. Refreshing or correcting transactions cannot replay an alert. Push and Telegram omit category names and amounts.
 
 **Renewal reminders** start off. Edit a payment to choose the number of days before each charge, for example 15 for annual insurance. A confirmed fixed payment also raises a **price increase** alert on the first unambiguous higher charge. The old price, new price and annual difference appear only in Finlytics. Push and Telegram carry no amounts. You can mute the two alert types independently.
 
@@ -245,6 +252,11 @@ Categories, tags and accounts are editable from Settings, along with the connect
 | :--: | :--: |
 | <img src="docs/screenshots/finances.png" alt="Finances: period filters, net income, spending by category and top merchants"> | <img src="docs/screenshots/analytics.png" alt="Trends: monthly income and spending, breakdown by account and Sankey cash flow"> |
 | Category bars show a share of spending. Merchant percentages refer to the displayed ranking. | Compare income and expenses over time, by account and by destination. |
+
+<p align="center">
+  <img src="docs/screenshots/budgets.png" alt="Budgets: €670 spent out of €750, with Entertainment €15 over its limit" width="900"><br>
+  <sub>The demo shows what remains in each category, the dates covered and an overrun even though the combined budget has money left.</sub>
+</p>
 
 <p align="center">
   <img src="docs/screenshots/subscriptions.png" alt="Subscriptions and bills: annual and monthly costs, a price increase and four upcoming charges including an insurance renewal" width="900"><br>

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import type { NotificationOut } from '../api/types'
 import { useNotifications } from '../contexts/NotificationsContext'
-import { formatDate, useT } from '../i18n'
+import { categoryLabel, formatDate, useT } from '../i18n'
 import type { Dict, Lang } from '../i18n'
 import PriceChange from './PriceChange'
 import { IconAlert, IconInfo, IconClose, IconBell, IconChevronRight } from './icons'
@@ -46,6 +46,10 @@ function resolveBody(notif: NotificationOut, t: Dict, lang: Lang): ReactNode {
       return t.notifBodyModelo720Below
     case 'notif.renewal':
       return t.bills.renewalDue(String(a.name ?? ''), formatDate(String(a.due ?? ''), lang))
+    case 'notif.budget':
+      return typeof a.category === 'string'
+        ? categoryLabel(a.category, lang, typeof a.name_es === 'string' ? { [a.category]: a.name_es } : undefined)
+        : null
     case 'notif.price_increase': {
       const { previous, current, annual_delta, currency } = a
       if (typeof previous !== 'number' || typeof current !== 'number'
@@ -77,6 +81,10 @@ function resolveTitle(notif: NotificationOut, t: Dict): string {
       return t.bills.renewal
     case 'notif.price_increase':
       return t.bills.priceIncrease
+    case 'notif.budget_80':
+      return t.budgets.nearTitle
+    case 'notif.budget_100':
+      return t.budgets.reachedTitle
     default:
       return notif.title_key.split('.').pop() ?? notif.title_key
   }

@@ -42,6 +42,7 @@ function filtersFrom(request: Request): Filters {
     day: str(q.get('day')),
     account_id: num(q.get('account_id')),
     category_id: num(q.get('category_id')),
+    currency: str(q.get('currency')),
     tags: tags.length > 0 ? tags : undefined,
     flow: str(q.get('flow')),
     description: str(q.get('description')),
@@ -125,6 +126,11 @@ const transactions = [
 // ─── Summaries ────────────────────────────────────────────────────────────────
 
 const summary = [
+  http.get('/api/budgets', ({ request }) =>
+    HttpResponse.json(store.budgets(str(new URL(request.url).searchParams.get('month'))))),
+  http.get('/api/budgets/suggestions', ({ request }) =>
+    HttpResponse.json(store.budgetSuggestions(str(new URL(request.url).searchParams.get('month'))))),
+
   http.get('/api/recurring-payments', ({ request }) =>
     HttpResponse.json(store.recurringPayments(str(new URL(request.url).searchParams.get('month'))))),
   http.get('/api/recurring-payments/suggestions', () => HttpResponse.json(store.recurringSuggestions())),

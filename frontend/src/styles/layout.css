@@ -396,6 +396,10 @@ html { scroll-padding-block: var(--topbar-height) var(--chrome-bottom); }
   border-bottom: 3px solid transparent;
 }
 .finance-tabs a.active { color: var(--primary); border-color: currentColor; font-weight: 650; }
+@media (max-width: 480px) {
+  .finance-tabs { row-gap: 0; }
+  .finance-tabs a { flex: 1 0 30%; justify-content: center; }
+}
 @media (max-width: 360px) {
   .finance-tabs a { font-size: var(--text-xs); }
 }

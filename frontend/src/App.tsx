@@ -25,6 +25,7 @@ import { loadGuidedImport, pageChunks } from './routePrefetch'
 const Dashboard = lazy(pageChunks['/'])
 const GuidedImportPage = loadGuidedImport && lazy(loadGuidedImport)
 const TransactionsPage = lazy(pageChunks['/transactions'])
+const BudgetsPage = lazy(pageChunks['/budgets'])
 const SubscriptionsPage = lazy(pageChunks['/subscriptions'])
 const StatementsPage = lazy(pageChunks['/statements'])
 const AnalyticsPage = lazy(pageChunks['/analytics'])
@@ -68,6 +69,7 @@ function DemoRoutes() {
         {GuidedImportPage && <Route path="demo/import" element={<GuidedImportPage />} />}
         <Route path="finances" element={<FinancesOverviewPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
+        <Route path="budgets" element={<BudgetsPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="investments">
@@ -96,6 +98,7 @@ function FullRoutes() {
         <Route index element={<Dashboard />} />
         <Route path="finances" element={<FinancesOverviewPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
+        <Route path="budgets" element={<BudgetsPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="investments">

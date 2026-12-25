@@ -23,7 +23,7 @@ describe('parseFilters', () => {
   })
 
   it('drops malformed values instead of throwing', () => {
-    const f = parse('from=2025-02-30&to=garbage&account_id=0&category_id=1.5&flow=both&min=-3&max=abc&day=2025-13-01')
+    const f = parse('from=2025-02-30&to=garbage&account_id=0&category_id=1.5&flow=both&min=-3&max=abc&day=2025-13-01&currency=oops&exclude_system=no')
     expect(f).toEqual({ ...APRIL, tags: [] })
   })
 
@@ -59,6 +59,7 @@ describe('serializeFilters', () => {
     const cases: [TransactionsViewFilters, typeof APRIL][] = [
       [{
         from: '2024-01-01', to: '', account_id: 3, category_id: 4, tags: ['a', 'b'], flow: 'income',
+        currency: 'USD', exclude_system: true,
         merchant: 'Amazon', description: 'books', amount_min: 0, amount_max: 250, day: '2024-02-29',
       }, APRIL],
       [{ from: '2024-01-01', to: '', tags: [] }, OPEN],
