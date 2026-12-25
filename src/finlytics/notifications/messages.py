@@ -38,6 +38,12 @@ def render_notification_text(notification: Notification) -> str:
         period = args.get("period", "—")
         return f"⚠️ Subida ESPP pendiente — {period}"
 
+    if key == "notif.renewal":
+        return "🔔 Próxima renovación. Revisa el cobro previsto en Finlytics."
+
+    if key == "notif.price_increase":
+        return "⚠️ Ha subido un pago recurrente. Consulta el historial en Finlytics."
+
     if key == "notif.modelo720_exceeds":
         year = args.get("year", "—")
         return (

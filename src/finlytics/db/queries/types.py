@@ -41,6 +41,7 @@ __all__ = [
     "MortgageChargeRow",
     "MortgagePaymentMatch",
     "MortgagePaymentContext",
+    "RecurringChargeRow",
     "StatementMonthRow",
     "StatementOriginalRow",
     "TagRow",
@@ -82,6 +83,17 @@ class MortgageChargeRow(TypedDict):
     account_id: int
     date: date
     amount: Decimal
+
+
+class RecurringChargeRow(TypedDict):
+    id: int
+    account_id: int
+    currency: str
+    date: date
+    amount: Decimal
+    merchant: str | None
+    description: str
+    detail: str | None
 
 
 class MortgagePaymentMatch(TypedDict):

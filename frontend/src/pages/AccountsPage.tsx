@@ -47,6 +47,8 @@ export default function AccountsPage() {
     try {
       const result = await deleteAccount(target.id)
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recurring })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications, exact: true })
       setDeleteTarget(null)
       showToast(t.accountsDeleteToast(target.name, result.deleted))
     } catch (e) {

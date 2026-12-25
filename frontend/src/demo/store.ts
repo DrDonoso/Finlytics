@@ -22,13 +22,15 @@ import type {
   CombinedOverview, DaySummary, FidelityEvolution, FidelityKpis, FidelityLots,
   FidelityReminderResponse, InvestmentConnection, InvestmentPortfolio,
   MerchantSummary, MonthSummary, MortgageSimulation, Overview, SummaryMonths,
-  Tag, Transaction, TransactionPage, TransactionPatch,
+  RecurringOverview, RecurringPayment, RecurringSuggestion, Tag, Transaction, TransactionPage, TransactionPatch,
 } from '../api/types'
 import type { FixedSchedulePrepayment } from '../mortgage/calc'
 import { buildFixedSchedule } from '../mortgage/calc'
-import { buildScenario } from './scenario'
+import { addDays, isoDate } from '../utils/dates'
+import { buildScenario, dayInMonth, INSURANCE_NOTICE_DAYS } from './scenario'
 
-const scenario = buildScenario()
+const today = new Date()
+const scenario = buildScenario(today)
 
 /** Newest-first, matching the API's default `sort=date&order=desc`. */
 let transactions: Transaction[] = scenario.transactions
@@ -218,6 +220,63 @@ export function patchTransaction(id: number, patch: TransactionPatch): Transacti
   }
   transactions = [...transactions.slice(0, idx), updated, ...transactions.slice(idx + 1)]
   return updated
+}
+
+// The synthetic owner has confirmed four bills. Their amounts and history still
+// come from the editable demo ledger; only the owner's decisions are fixed.
+function bill(merchant: string, annual = false) {
+  const original = scenario.transactions.find(tx => tx.merchant === merchant)
+  const account = scenario.accounts.find(a => a.name === original?.account)
+  if (!original || !account) throw new Error(`Missing demo bill: ${merchant}`)
+  const history = transactions.filter(tx =>
+    tx.merchant === merchant && tx.account === account.name && tx.amount < 0 && tx.currency === account.currency,
+  ).map(tx => ({
+    transaction_id: tx.id, charged_on: tx.transaction_date, description: tx.description, amount: -tx.amount,
+  }))
+  const day = Number(original.transaction_date.slice(-2))
+  const due = new Date(today.getFullYear(), today.getMonth(), day)
+  if (day < today.getDate() || history[0]?.charged_on === isoDate(due)) due.setMonth(due.getMonth() + 1)
+  return {
+    name: annual || merchant === 'Telecom Aurora' ? original.description : merchant,
+    match_text: merchant, account_id: account.id, currency: account.currency,
+    interval_months: annual ? 12 : 1, anchor_date: original.transaction_date,
+    amount: -original.amount, variable: false, reminder_days: annual ? INSURANCE_NOTICE_DAYS : null,
+    next_date: isoDate(annual ? addDays(today, INSURANCE_NOTICE_DAYS) : due), history,
+  } as const
+}
+
+export function recurringPayments(requestedMonth?: string): RecurringOverview {
+  const saved = [
+    { id: 1, ...bill('Streaming Nébula') }, { id: 2, ...bill('Telecom Aurora') },
+    { id: 3, ...bill('Seguros Meridiano', true) }, { id: 4, ...bill('Gimnasio Impulso') },
+  ]
+  const first = saved.map(p => p.next_date).sort()[0]
+  const month = requestedMonth ?? `${first.slice(0, 7)}-01`
+  const [year, monthIndex] = month.split('-').map(Number)
+  let annual = 0
+  const series = saved.map((p): RecurringPayment => {
+    const current = p.history[0]?.amount ?? p.amount
+    const previous = p.history.find(row => row.amount !== current)?.amount
+    const factor = 12 / p.interval_months
+    const cost = cents(current * factor)
+    annual += cost
+    const due = dayInMonth(year, monthIndex - 1, Number(p.next_date.slice(-2)))
+    const inCycle = p.interval_months === 1 || month.slice(5, 7) === p.next_date.slice(5, 7)
+    return {
+      ...p, status: 'active', current_amount: current, annual_cost: cost,
+      due_in_month: inCycle && due >= p.next_date ? due : null,
+      increase: previous !== undefined && previous < current
+        ? { previous, current, annual_delta: cents((current - previous) * factor) } : null,
+    }
+  })
+  return { today: isoDate(today), month, series, totals: [{ currency: 'EUR', annual: cents(annual), monthly: cents(annual / 12) }] }
+}
+
+export function recurringSuggestions(): RecurringSuggestion[] {
+  const power = bill('Eléctrica Peninsular')
+  if (power.history.length < 3) return []
+  const prices = power.history.slice(0, 3).map(row => row.amount).sort((a, b) => a - b)
+  return [{ ...power, suggestion_key: 'power', amount: prices[1], variable: true }]
 }
 
 // ─── Aggregates ───────────────────────────────────────────────────────────────

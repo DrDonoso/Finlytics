@@ -42,6 +42,7 @@ const ROUTES = [
   { path: '/finances', money: true },
   { path: '/transactions', money: true },
   { path: '/analytics', money: true },
+  { path: '/subscriptions', money: true },
   { path: '/investments', money: true },
   { path: '/investments/indexa-capital', money: true },
   { path: '/investments/fidelity-espp', money: true },
@@ -284,6 +285,32 @@ test('the assistant answers from the demo data', async ({ page }) => {
 })
 
 for (const lang of ['en', 'es']) {
+  test(`subscription agenda and history are read-only and accessible in ${lang}`, async ({ page }) => {
+    const t = lang === 'en' ? en : es
+    await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'))
+    await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)
+    await page.goto('/subscriptions')
+    await signIn(page, t.authLoginBtn)
+    await expect(page.locator('.bill-event')).toHaveCount(4)
+    await expect(page.locator('.bill-soon')).toContainText('15')
+    await expect(page.getByRole('button', { name: t.bills.add })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: t.bills.alerts })).toHaveCount(0)
+    for (const width of [1280, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+    await expectAccessible(page)
+    await page.locator('.bill-rise button').click()
+    const dialog = page.getByRole('dialog', { name: 'Streaming Nébula' })
+    await expect(dialog.getByText(t.bills.history)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: t.bills.edit })).toHaveCount(0)
+    await expectAccessible(page)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await page.getByRole('button', { name: t.stmtsNext }).click()
+    await expect(page.locator('.bill-event')).toHaveCount(3)
+  })
+
   test(`finances and the ledger fit without losing the selected account in ${lang}`, async ({ page }) => {
     await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)
     await page.goto('/finances')

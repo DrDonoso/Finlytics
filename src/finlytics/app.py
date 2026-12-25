@@ -16,6 +16,7 @@ Route layout:
   /api/accounts           — list bank/broker accounts
   /api/categories         — list spending categories
   /api/transactions       — paginated transaction ledger
+  /api/recurring-payments — recurring bills, subscriptions and estimated charges
   /api/summary/overview   — total expense/income/net + top category
   /api/summary/by-category
   /api/summary/by-month
@@ -65,6 +66,7 @@ from finlytics.api.middleware import RequestIdMiddleware, SecurityHeadersMiddlew
 from finlytics.api.mortgage import router as mortgage_router
 from finlytics.api.notifications import router as notifications_router
 from finlytics.api.push import router as push_router
+from finlytics.api.recurring import router as recurring_router
 from finlytics.api.rules import router as rules_router
 from finlytics.api.statements import router as statements_router
 from finlytics.api.summary import router as summary_router
@@ -204,6 +206,7 @@ app.include_router(rules_router,         prefix="/api", dependencies=_auth)
 app.include_router(statements_router,    prefix="/api", dependencies=_auth)
 app.include_router(tags_router,          prefix="/api", dependencies=_auth)
 app.include_router(transactions_router,  prefix="/api", dependencies=_auth)
+app.include_router(recurring_router,     prefix="/api", dependencies=_auth)
 app.include_router(summary_router,       prefix="/api", dependencies=_auth)
 app.include_router(imports_router,       prefix="/api", dependencies=_auth)
 app.include_router(investments_router,   prefix="/api", dependencies=_auth)

@@ -97,7 +97,7 @@ function daysInMonth(year: number, month0: number): number {
 }
 
 /** Clamps `day` to the last day of the month so e.g. day 31 in February works. */
-function dayInMonth(year: number, month0: number, day: number): string {
+export function dayInMonth(year: number, month0: number, day: number): string {
   return isoDate(new Date(year, month0, Math.min(day, daysInMonth(year, month0))))
 }
 
@@ -159,6 +159,7 @@ interface Recurring {
   account: string
   min: number
   max: number
+  previousPrice?: number
   tags?: string[]
   /** Probability the charge appears in a given month (1 = always). */
   frequency?: number
@@ -170,20 +171,21 @@ const RECURRING: readonly Recurring[] = [
   { day: 8, description: 'Factura electricidad', merchant: 'Eléctrica Peninsular', category: 'Utilities', account: ACCOUNT_MAIN, min: -92, max: -46, tags: [TAG_POWER] },
   { day: 12, description: 'Factura agua', merchant: 'Aguas Municipales', category: 'Utilities', account: ACCOUNT_MAIN, min: -34, max: -18, tags: [TAG_WATER] },
   { day: 15, description: 'Factura gas', merchant: 'Distribuidora Gas Vega', category: 'Utilities', account: ACCOUNT_MAIN, min: -61, max: -22, tags: [TAG_GAS] },
-  { day: 5, description: 'Fibra y móvil', merchant: 'Telecom Aurora', category: 'Utilities', account: ACCOUNT_MAIN, min: -49.9, max: -49.9, tags: [TAG_INTERNET, TAG_PHONE] },
-  { day: 2, description: 'Suscripción streaming', merchant: 'Streaming Nébula', category: 'Subscriptions', account: ACCOUNT_CARD, min: -13.99, max: -13.99 },
+  { day: 5, description: 'Fibra y móvil', merchant: 'Telecom Aurora', category: 'Utilities', account: ACCOUNT_MAIN, min: -42.01, max: -42.01, tags: [TAG_INTERNET, TAG_PHONE] },
+  { day: 2, description: 'Suscripción streaming', merchant: 'Streaming Nébula', category: 'Subscriptions', account: ACCOUNT_CARD, min: -15.99, max: -15.99, previousPrice: 12.99 },
   { day: 7, description: 'Suscripción música', merchant: 'Música Onda', category: 'Subscriptions', account: ACCOUNT_CARD, min: -10.99, max: -10.99 },
-  { day: 4, description: 'Cuota gimnasio', merchant: 'Gimnasio Impulso', category: 'Subscriptions', account: ACCOUNT_CARD, min: -34.9, max: -34.9 },
+  { day: 12, description: 'Cuota gimnasio', merchant: 'Gimnasio Impulso', category: 'Subscriptions', account: ACCOUNT_CARD, min: -29, max: -29 },
   { day: 18, description: 'Almacenamiento en la nube', merchant: 'Nube Datos Plus', category: 'Subscriptions', account: ACCOUNT_CARD, min: -2.99, max: -2.99 },
   { day: 26, description: 'Traspaso a ahorro', merchant: null, category: 'Transfers', account: ACCOUNT_MAIN, min: -300, max: -300 },
   { day: 27, description: 'Aportación cartera indexada', merchant: 'Indexa Capital', category: 'Investments', account: ACCOUNT_MAIN, min: -250, max: -250 },
-  { day: 20, description: 'Seguro del hogar', merchant: 'Seguros Meridiano', category: 'Insurance', account: ACCOUNT_MAIN, min: -21.4, max: -21.4 },
   { day: 30, description: 'Comisión de mantenimiento', merchant: null, category: 'Bank Fees', account: ACCOUNT_MAIN, min: -4, max: -4, frequency: 0.35 },
 ]
 
 // ─── Transaction generation ───────────────────────────────────────────────────
 
 type NewTx = Omit<Transaction, 'id' | 'balance_after'>
+
+export const INSURANCE_NOTICE_DAYS = 15
 
 function buildTransactions(rng: Rng, today: Date): Transaction[] {
   const rows: NewTx[] = []
@@ -217,9 +219,10 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
     for (const r of RECURRING) {
       if (r.day > lastDay) continue
       if (r.frequency !== undefined && !rng.chance(r.frequency)) continue
+      const amount = r.min === r.max ? r.min : rng.money(r.min, r.max)
       push(
         dayInMonth(year, month0, r.day),
-        r.min === r.max ? r.min : rng.money(r.min, r.max),
+        back > 1 && r.previousPrice !== undefined ? -r.previousPrice : amount,
         r.description, r.category, r.account, r.merchant, r.tags ? [...r.tags] : [],
       )
     }
@@ -265,6 +268,9 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
       push(dayInMonth(year, month0, 28), rng.money(90, 260), 'Devolución de impuestos', 'Taxes', ACCOUNT_MAIN, null)
     }
   }
+
+  const renewal = addDays(today, INSURANCE_NOTICE_DAYS)
+  push(isoMonthsAgo(renewal, 12, renewal.getDate()), -240, 'Seguro del hogar', 'Insurance', ACCOUNT_MAIN, 'Seguros Meridiano')
 
   // Sort ascending to compute running balances, then hand back newest-first.
   rows.sort((a, b) => a.transaction_date.localeCompare(b.transaction_date))

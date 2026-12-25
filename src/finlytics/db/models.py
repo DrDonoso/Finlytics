@@ -6,6 +6,7 @@ accounts                    – one row per bank/broker (BBVA, Indexa Capital, �
 categories                  – taxonomy of spending categories; is_base=True → seed data
 import_runs                 – one row per statement-file import; holds import stats
 transactions                – core ledger; dedup_hash enforces idempotent ingestion
+recurring_payments          – personal billing schedules and dismissed patterns, never ledger rows
 tags                        – free-form labels; M:N with transactions via transaction_tags
 transaction_tags            – join table for Transaction ↔ Tag many-to-many
 investment_connections      – encrypted provider connections (Indexa, Fidelity ESPP, …)
@@ -53,6 +54,8 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from finlytics.recurring import BillingInterval
 
 
 class Base(DeclarativeBase):
@@ -320,6 +323,38 @@ class Transaction(Base):
             f"<Transaction id={self.id} date={self.transaction_date} "
             f"amount={self.amount} desc={self.description[:30]!r}>"
         )
+
+
+class RecurringPayment(Base):
+    """A user's decision about a billing pattern. Evidence stays in the ledger."""
+
+    __tablename__ = "recurring_payments"
+    __table_args__ = (
+        UniqueConstraint("user_id", "pattern_key", name="uq_recurring_user_pattern"),
+        CheckConstraint("interval_months IN (1, 2, 3, 6, 12)", name="ck_recurring_interval"),
+        CheckConstraint("amount > 0", name="ck_recurring_amount"),
+        CheckConstraint("reminder_days BETWEEN 0 AND 365", name="ck_recurring_reminder"),
+        CheckConstraint(
+            "status IN ('active', 'paused', 'ended', 'dismissed')", name="ck_recurring_status"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    pattern_key: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(160))
+    match_text: Mapped[str] = mapped_column(String(200))
+    currency: Mapped[str] = mapped_column(String(3))
+    interval_months: Mapped[BillingInterval] = mapped_column(Integer)
+    anchor_date: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    variable: Mapped[bool] = mapped_column(Boolean)
+    reminder_days: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10))
+    # Charges for cycles already reviewed when saving the price are history, not new rises.
+    reviewed_through: Mapped[date | None] = mapped_column(Date)
+    inactive_on: Mapped[date | None] = mapped_column(Date)
 
 
 class InvestmentConnection(Base):

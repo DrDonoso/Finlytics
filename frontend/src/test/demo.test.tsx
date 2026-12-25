@@ -31,6 +31,7 @@ import Dashboard from '../pages/Dashboard'
 import FinancesOverviewPage from '../pages/FinancesOverviewPage'
 import InvestmentsLandingPage from '../pages/InvestmentsLandingPage'
 import MortgagePage from '../pages/MortgagePage'
+import SubscriptionsPage from '../pages/SubscriptionsPage'
 import TransactionsPage from '../pages/TransactionsPage'
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -72,6 +73,7 @@ const DEMO_ROUTES: [string, React.ReactNode][] = [
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
   ['/analytics', <AnalyticsPage key="a" />],
+  ['/subscriptions', <SubscriptionsPage key="bills" />],
   ['/investments', <InvestmentsLandingPage key="i" />],
   ['/mortgage', <MortgagePage key="m" />],
   ['/settings/appearance', <AppearancePage key="sa" />],

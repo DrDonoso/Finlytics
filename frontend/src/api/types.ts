@@ -817,6 +817,64 @@ export interface CombinedOverview {
   partial: boolean
 }
 
+// ─── Recurring payments ───────────────────────────────────────────────────────
+
+export type BillingInterval = 1 | 2 | 3 | 6 | 12
+export type RecurringStatus = 'active' | 'paused' | 'ended'
+
+export interface RecurringTerms {
+  name: string
+  match_text: string
+  account_id: number
+  currency: string
+  interval_months: BillingInterval
+  anchor_date: string
+  amount: number
+  variable: boolean
+  reminder_days: number | null
+}
+
+export interface RecurringCreate extends RecurringTerms {
+  suggestion_key?: string
+}
+
+export interface RecurringCharge {
+  transaction_id: number
+  charged_on: string
+  description: string
+  amount: number
+}
+
+export interface RecurringSuggestion extends RecurringTerms {
+  suggestion_key: string
+  history: RecurringCharge[]
+  next_date: string
+}
+
+export interface PriceIncrease {
+  previous: number
+  current: number
+  annual_delta: number
+}
+
+export interface RecurringPayment extends RecurringTerms {
+  id: number
+  status: RecurringStatus
+  history: RecurringCharge[]
+  current_amount: number
+  annual_cost: number | null
+  next_date: string | null
+  due_in_month: string | null
+  increase: PriceIncrease | null
+}
+
+export interface RecurringOverview {
+  today: string
+  month: string
+  series: RecurringPayment[]
+  totals: { currency: string; annual: number; monthly: number }[]
+}
+
 // ─── Notifications ────────────────────────────────────────────────────────────
 
 export interface NotificationOut {

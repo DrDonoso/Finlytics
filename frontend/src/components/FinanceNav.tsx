@@ -17,7 +17,7 @@ export function financeLink(path: '/transactions' | '/finances' | '/analytics', 
   return `${path}?${params}`
 }
 
-export default function FinanceNav({ filters }: { filters: GlobalFilters }) {
+export default function FinanceNav({ filters }: { filters?: GlobalFilters }) {
   const { t } = useT()
   const location = useLocation()
   const compact = useIsCompactNav()
@@ -30,8 +30,9 @@ export default function FinanceNav({ filters }: { filters: GlobalFilters }) {
   return (
     <nav className="finance-tabs" aria-label={t.navFinances}>
       {destinations.map(([path, title]) => (
-        <NavLink key={path} to={location.pathname === path ? location : financeLink(path, filters)}>{title}</NavLink>
+        <NavLink key={path} to={location.pathname === path ? location : filters ? financeLink(path, filters) : path}>{title}</NavLink>
       ))}
+      <NavLink to={location.pathname === '/subscriptions' ? location : '/subscriptions'}>{t.bills.shortNav}</NavLink>
       {!IS_DEMO && <NavLink to="/statements">{t.navStatements}</NavLink>}
     </nav>
   )
