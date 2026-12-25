@@ -1,0 +1,13 @@
+{
+  "kind": "fixed",
+  "icon": "coins",
+  "link": "/transactions",
+  "es": {
+    "title": "El resaltado abarca toda la fila",
+    "body": "Al pasar el ratón por una transacción, el importe se resalta junto con el resto de la fila. En el cuadro de amortización de la hipoteca, el resaltado también incluye el año o la fecha de la cuota."
+  },
+  "en": {
+    "title": "Row highlights now include pinned columns",
+    "body": "Hovering over a transaction now highlights the amount along with the rest of the row. In the mortgage schedule, the highlight also includes the year or payment date."
+  }
+}
