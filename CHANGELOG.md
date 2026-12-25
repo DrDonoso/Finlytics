@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261225.03] - 2026-12-25
+
+- feat: track spending against monthly category budgets (#169)
+
+
 ## [20261225.02] - 2026-12-25
 
 - Keep sticky columns highlighted with transaction and mortgage rows (#168)
