@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import type { NotificationOut } from '../api/types'
 import { useNotifications } from '../contexts/NotificationsContext'
-import { useT } from '../i18n'
-import type { Dict } from '../i18n'
+import { formatDate, useT } from '../i18n'
+import type { Dict, Lang } from '../i18n'
+import PriceChange from './PriceChange'
 import { IconAlert, IconInfo, IconClose, IconBell, IconChevronRight } from './icons'
 
 // ─── Relative-time helper ─────────────────────────────────────────────────────
@@ -28,7 +29,7 @@ function relativeTime(isoStr: string, t: Dict): string {
 
 // ─── Body resolver ────────────────────────────────────────────────────────────
 
-function resolveBody(notif: NotificationOut, t: Dict): string | null {
+function resolveBody(notif: NotificationOut, t: Dict, lang: Lang): ReactNode {
   if (!notif.body_key) return null
   const a = notif.body_args ?? {}
   switch (notif.body_key) {
@@ -43,6 +44,14 @@ function resolveBody(notif: NotificationOut, t: Dict): string | null {
       return t.notifBodyModelo720Exceeds
     case 'notif.modelo720_below':
       return t.notifBodyModelo720Below
+    case 'notif.renewal':
+      return t.bills.renewalDue(String(a.name ?? ''), formatDate(String(a.due ?? ''), lang))
+    case 'notif.price_increase': {
+      const { previous, current, annual_delta, currency } = a
+      if (typeof previous !== 'number' || typeof current !== 'number'
+        || typeof annual_delta !== 'number' || typeof currency !== 'string') return null
+      return <>{String(a.name ?? '')} <PriceChange change={{ previous, current, annual_delta }} currency={currency} /></>
+    }
     default:
       return null
   }
@@ -64,6 +73,10 @@ function resolveTitle(notif: NotificationOut, t: Dict): string {
       return t.notifTitleModelo720Exceeds({ year: a.year ?? '' })
     case 'notif.modelo720_below':
       return t.notifTitleModelo720Below({ year: a.year ?? '' })
+    case 'notif.renewal':
+      return t.bills.renewal
+    case 'notif.price_increase':
+      return t.bills.priceIncrease
     default:
       return notif.title_key.split('.').pop() ?? notif.title_key
   }
@@ -76,13 +89,13 @@ interface NotifItemProps {
   onDismiss: (id: number) => void
   onAction: (id: number, link: string) => void
   onMarkRead: (id: number) => void
-  t: Dict
 }
 
-function NotifItem({ notif, onDismiss, onAction, onMarkRead, t }: NotifItemProps) {
+function NotifItem({ notif, onDismiss, onAction, onMarkRead }: NotifItemProps) {
+  const { t, lang } = useT()
   const isUnread = !notif.read_at
   const isWarning = notif.severity === 'warning'
-  const body = resolveBody(notif, t)
+  const body = resolveBody(notif, t, lang)
 
   return (
     <div
@@ -246,7 +259,6 @@ export default function NotificationBell() {
                     onDismiss={handleDismiss}
                     onAction={handleAction}
                     onMarkRead={handleMarkRead}
-                    t={t}
                   />
                 ))
               )}

@@ -39,6 +39,7 @@ import RulesPage from '../pages/RulesPage'
 import SecurityPage from '../pages/SecurityPage'
 import SettingsPage from '../pages/SettingsPage'
 import StatementsPage from '../pages/StatementsPage'
+import SubscriptionsPage from '../pages/SubscriptionsPage'
 import TransactionsPage from '../pages/TransactionsPage'
 
 // ── API doubles ──────────────────────────────────────────────────────────────
@@ -60,6 +61,8 @@ vi.mock('../api/client', () => {
     getTags: empty([]),
     getRules: empty([]),
     getTransactions: empty({ items: [], total: 0, limit: 50, offset: 0 }),
+    getRecurringPayments: empty({ today: '2026-12-23', month: '2026-12-01', series: [], totals: [] }),
+    getRecurringSuggestions: empty([]),
     getOverview: empty(EMPTY_OVERVIEW),
     getOverviewMonths: empty({ months: [], latest: null }),
     getByCategory: empty([]),
@@ -169,6 +172,7 @@ const ROUTES: [string, React.ReactNode][] = [
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
   ['/analytics', <AnalyticsPage key="a" />],
+  ['/subscriptions', <SubscriptionsPage key="bills" />],
   ['/statements', <StatementsPage key="s" />],
   ['/investments', <InvestmentsLandingPage key="i" />],
   ['/mortgage', <MortgagePage key="m" />],

@@ -12,6 +12,7 @@ import type { NotificationPreference, PushConfig, PushSubscriptionPayload, PushT
 import { ToastProvider } from '../contexts/ToastContext'
 import { LanguageProvider } from '../i18n'
 import en from '../i18n/en'
+import es from '../i18n/es'
 import NotificationsSettingsPage from '../pages/NotificationsSettingsPage'
 import { PushProvider } from '../push/PushContext'
 import { base64UrlBytes } from '../push/support'
@@ -183,6 +184,19 @@ function renderPage() {
     </QueryClientProvider>,
   )
 }
+
+it.each(['en', 'es'] as const)('controls renewals and price changes independently in %s', async lang => {
+  localStorage.setItem('finlytics_lang', lang)
+  const t = lang === 'en' ? en : es
+  preferences = [{ source: 'renewal', enabled: true }, { source: 'price_increase', enabled: true }]
+  const user = userEvent.setup()
+  renderPage()
+  const renewal = await screen.findByRole('checkbox', { name: t.notifTypes.renewal.label })
+  await user.click(renewal)
+  await waitFor(() => expect(renewal).not.toBeChecked())
+  expect(sent.chosen).toEqual([{ source: 'renewal', enabled: false }])
+  expect(screen.getByRole('checkbox', { name: t.notifTypes.price_increase.label })).toBeChecked()
+})
 
 describe('push notifications on this device', () => {
   it('turns them on, sends a test and turns them off', async () => {

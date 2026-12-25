@@ -12,9 +12,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from finlytics.contracts import ExtractedTransaction  # pydantic-only, no circular dep
+from finlytics.recurring import BillingInterval
 
 # ── Tags ──────────────────────────────────────────────────────────────────────
 
@@ -869,6 +870,84 @@ class CombinedOverviewOut(BaseModel):
     providers: list[ProviderCardOut]
     # True when a connected provider could not be valued, so the totals leave it out.
     partial: bool = False
+
+
+# ── Recurring payments ────────────────────────────────────────────────────────
+
+class RecurringTerms(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    name: str = Field(min_length=1, max_length=160)
+    match_text: str = Field(min_length=1, max_length=200)
+    account_id: int = Field(gt=0)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    interval_months: BillingInterval
+    anchor_date: date = Field(ge=date(1900, 1, 1), le=date(9998, 12, 31))
+    amount: float = Field(gt=0, lt=1_000_000_000_000, multiple_of=0.01)
+    variable: bool = False
+    reminder_days: int | None = Field(default=None, ge=0, le=365)
+
+
+class RecurringCreate(RecurringTerms):
+    suggestion_key: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class RecurringDismiss(BaseModel):
+    suggestion_key: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class RecurringStatusIn(BaseModel):
+    status: Literal["active", "paused", "ended"]
+
+
+class RecurringSaved(BaseModel):
+    id: int
+
+
+class RecurringChargeOut(BaseModel):
+    transaction_id: int
+    charged_on: date
+    description: str
+    amount: float
+
+
+class RecurringSuggestionOut(RecurringTerms):
+    suggestion_key: str
+    history: list[RecurringChargeOut]
+    next_date: date
+
+
+class PriceIncreaseOut(BaseModel):
+    previous: float
+    current: float
+    annual_delta: float
+
+
+class RecurringStoredTerms(RecurringTerms):
+    id: int
+    status: Literal["active", "paused", "ended"]
+
+
+class RecurringPaymentOut(RecurringStoredTerms):
+    history: list[RecurringChargeOut]
+    current_amount: float
+    annual_cost: float | None
+    next_date: date | None
+    due_in_month: date | None
+    increase: PriceIncreaseOut | None
+
+
+class RecurringTotalOut(BaseModel):
+    currency: str
+    annual: float
+    monthly: float
+
+
+class RecurringOverviewOut(BaseModel):
+    today: date
+    month: date
+    series: list[RecurringPaymentOut]
+    totals: list[RecurringTotalOut]
 
 
 # ── Notifications ─────────────────────────────────────────────────────────────

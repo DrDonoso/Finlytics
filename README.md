@@ -81,7 +81,12 @@ In the **public demo**, choose **Try a sample import** on Home to correct a cate
 | **Finances** (`/finances`) | Period totals, ranked spending by category and merchant, and a calendar with keyboard and touch navigation. Open matching transactions without losing your filters. |
 | **Transactions** (`/transactions`) | The full ledger opens on all history. Edit inline on desktop, or select a day-grouped entry on smaller screens to see its details and actions. |
 | **Trends** (`/analytics`) | Six completed months by default, daily activity for one month, account comparison and cash flow as a ranked list or a Sankey diagram. |
+| **Subscriptions and bills** (`/subscriptions`) | Upcoming charges by month, confirmed annual costs and monthly averages by currency, and price history linked to the ledger. |
 | **Statements** (`/statements`) | Monthly import history, category changes and original PDFs. Deletion shows the month, account scope and affected row count before you confirm. |
+
+In **Finances → Subscriptions**, review the transactions behind a suggestion, correct it before confirming, or dismiss it. Finlytics looks for similar debits on the same account in the same currency over the last three years, without calling an AI provider. It needs three matching cycles (two for annual bills), allows for posting dates to shift around month-end and never confirms a payment for you. You can also enter a bill manually, even before the first charge.
+
+Payments can repeat every 1, 2, 3, 6 or 12 months. Variable bills use the median of up to three recent payments, or your estimate when there are none. **Manage** opens the payment history and lets you edit, pause, resume or end a series. Paused and ended payments stay out of the forecast and alerts. Ending a series does not cancel the service with the provider. Deleting its account also removes the saved schedule. Forecasts never create transactions or change your balance.
 
 ### 💰 Investments
 
@@ -141,11 +146,13 @@ The counterweight to the investments side: the first **liability** the app model
 
 ### 🔔 Notifications
 
-Detectors run in the background and raise reminders when something needs you — today a missing monthly statement, an overdue ESPP upload and the yearly Modelo 720 check; adding another is one entry in a registry. They surface in the in-app bell (read/dismissed state stored server-side, so it follows you across devices) and, optionally, outside the app. Everything is configured in **Settings → Notifications**:
+Detectors run in the background for missing monthly statements, overdue ESPP uploads, the yearly Modelo 720 check, renewals and price increases. Alerts appear in the in-app bell (read/dismissed state follows you across devices) and, optionally, outside the app. Configure delivery in **Settings → Notifications**:
 
 - **Push notifications** to your phone or computer, even with Finlytics closed. Turn them on per device; a new alert arrives at once, and the statements missing on the 1st of a month arrive as one notification. Tapping it opens the right page and marks those alerts as read, and the installed app's icon shows how many are unread. *Send a test notification* checks the whole chain.
 - **Telegram**: connect a bot and the same reminders arrive there too.
 - **Which alerts to send**: turn each type off for push and Telegram alike; the bell always shows them all.
+
+**Renewal reminders** start off. Edit a payment to choose the number of days before each charge, for example 15 for annual insurance. A confirmed fixed payment also raises a **price increase** alert on the first unambiguous higher charge. The old price, new price and annual difference appear only in Finlytics. Push and Telegram carry no amounts. You can mute the two alert types independently.
 
 Push uses the standard Web Push protocol, implemented by the server itself (no third-party service or account), and only contacts the push services of Google, Apple, Mozilla and Microsoft. It needs:
 
@@ -238,6 +245,11 @@ Categories, tags and accounts are editable from Settings, along with the connect
 | :--: | :--: |
 | <img src="docs/screenshots/finances.png" alt="Finances: period filters, net income, spending by category and top merchants"> | <img src="docs/screenshots/analytics.png" alt="Trends: monthly income and spending, breakdown by account and Sankey cash flow"> |
 | Category bars show a share of spending. Merchant percentages refer to the displayed ranking. | Compare income and expenses over time, by account and by destination. |
+
+<p align="center">
+  <img src="docs/screenshots/subscriptions.png" alt="Subscriptions and bills: annual and monthly costs, a price increase and four upcoming charges including an insurance renewal" width="900"><br>
+  <sub>The read-only demo shows the renewal calendar, price history and a suggested variable electricity bill.</sub>
+</p>
 
 | Investments | Talk to your finances |
 | :--: | :--: |

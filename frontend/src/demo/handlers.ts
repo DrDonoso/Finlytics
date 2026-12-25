@@ -125,6 +125,10 @@ const transactions = [
 // ─── Summaries ────────────────────────────────────────────────────────────────
 
 const summary = [
+  http.get('/api/recurring-payments', ({ request }) =>
+    HttpResponse.json(store.recurringPayments(str(new URL(request.url).searchParams.get('month'))))),
+  http.get('/api/recurring-payments/suggestions', () => HttpResponse.json(store.recurringSuggestions())),
+
   http.get('/api/summary/overview', ({ request }) =>
     HttpResponse.json(store.overview(filtersFrom(request)))),
 

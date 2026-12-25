@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { buildScenario } from './scenario'
 import {
   byAccount, byCategory, confirmSampleStatement, listTransactions, overview,
-  patchTransaction, reviewSampleStatement, sampleStatement,
+  patchTransaction, recurringPayments, recurringSuggestions, reviewSampleStatement, sampleStatement,
 } from './store'
 
 it('dates the sample in the last complete local month without seeding it into the ledger', () => {
@@ -11,6 +11,20 @@ it('dates the sample in the last complete local month without seeding it into th
   expect(sample.rows.map(row => row.date)).toEqual(['2026-12-04', '2026-12-05', '2026-12-05', '2026-12-08'])
   const initialIds = new Set(transactions.map(tx => tx.id))
   expect(sample.rows.some(row => initialIds.has(row.id))).toBe(false)
+})
+
+it('derives the subscription example, change and utility estimate from the live ledger', () => {
+  const { totals, series } = recurringPayments()
+  expect(totals).toEqual([{ currency: 'EUR', annual: 1284, monthly: 107 }])
+  const streaming = series.find(row => row.increase)!
+  expect(streaming.increase).toEqual({ previous: 12.99, current: 15.99, annual_delta: 36 })
+  const last = streaming.history[0]
+  patchTransaction(last.transaction_id, { amount: -16.99 })
+  expect(recurringPayments().totals[0].annual).toBe(1296)
+  patchTransaction(last.transaction_id, { amount: -last.amount })
+  const [power] = recurringSuggestions()
+  expect(power.variable).toBe(true)
+  expect(power.amount).toBe(power.history.slice(0, 3).map(row => row.amount).sort((a, b) => a - b)[1])
 })
 
 it('previews without writing and replaces just the confirmed sample on replay', () => {

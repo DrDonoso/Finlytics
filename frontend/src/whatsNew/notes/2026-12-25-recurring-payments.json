@@ -1,0 +1,13 @@
+{
+  "kind": "new",
+  "icon": "bell",
+  "link": "/subscriptions",
+  "en": {
+    "title": "See upcoming bills and subscription renewals",
+    "body": "In Finances, review recurring charges or add a payment manually. See annual costs by currency, check price increases and choose when to be reminded before each renewal. Forecasts never add transactions."
+  },
+  "es": {
+    "title": "Consulta tus próximos recibos y renovaciones",
+    "body": "En Finanzas, revisa los cobros recurrentes o añade un pago manualmente. Consulta el coste anual por moneda, comprueba las subidas de precio y elige cuándo recibir un aviso antes de cada renovación. Las previsiones no crean movimientos."
+  }
+}

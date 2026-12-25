@@ -251,6 +251,10 @@ class Texts:
     statements_body: str
     espp_title: str
     espp_body: str
+    renewal_title: str
+    renewal_body: str
+    price_increase_title: str
+    price_increase_body: str
     modelo720_exceeds_title: str
     modelo720_exceeds_body: str
     modelo720_below_title: str
@@ -272,6 +276,10 @@ TEXTS: dict[Locale, Texts] = {
         statements_body="Falta subir el extracto de {month} de {accounts}.",
         espp_title="Subida ESPP pendiente",
         espp_body="Falta importar el CSV del ESPP de {period}.",
+        renewal_title="Próxima renovación",
+        renewal_body="Revisa el cobro previsto en Finlytics.",
+        price_increase_title="Ha subido un pago recurrente",
+        price_increase_body="Consulta el historial en Finlytics.",
         modelo720_exceeds_title="Modelo 720 (ejercicio {year}): superas el umbral",
         modelo720_exceeds_body=(
             "Tus acciones de Fidelity lo superaban a 31 de diciembre. "
@@ -300,6 +308,10 @@ TEXTS: dict[Locale, Texts] = {
         statements_body="The {month} statements of {accounts} haven't been imported yet.",
         espp_title="ESPP upload overdue",
         espp_body="The ESPP CSV for {period} hasn't been imported yet.",
+        renewal_title="Upcoming renewal",
+        renewal_body="Review the expected charge in Finlytics.",
+        price_increase_title="A recurring payment has gone up",
+        price_increase_body="Check the price history in Finlytics.",
         modelo720_exceeds_title="Modelo 720 (tax year {year}): above the threshold",
         modelo720_exceeds_body=(
             "Your Fidelity shares exceeded it on 31 December. The deadline is 31 March."
@@ -423,6 +435,10 @@ def alert_message(
     elif first.source == "espp":
         title = texts.espp_title
         body = texts.espp_body.format(period=first.args.get("period", "—"))
+    elif first.source == "renewal":
+        title, body = texts.renewal_title, texts.renewal_body
+    elif first.source == "price_increase":
+        title, body = texts.price_increase_title, texts.price_increase_body
     elif first.source == "modelo720":
         if first.type == "modelo720_exceeds":
             title, body = texts.modelo720_exceeds_title, texts.modelo720_exceeds_body

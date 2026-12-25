@@ -53,6 +53,8 @@ import {
   getOverview,
   getOverviewMonths,
   getPushConfig,
+  getRecurringPayments,
+  getRecurringSuggestions,
   getRules,
   getStatementMonths,
   getStatementOriginals,
@@ -104,6 +106,8 @@ import type {
   NotificationOut,
   Overview,
   PushConfig,
+  RecurringOverview,
+  RecurringSuggestion,
   Rule,
   RuleConditions,
   StatementMonth,
@@ -157,6 +161,10 @@ export const queryKeys = {
   fidelityLots: ['investments', 'fidelity', 'lots'] as const,
   transactionsAll: ['transactions'] as const,
   transactions: (params: TransactionsParams) => ['transactions', params] as const,
+  // Ledger edits, rule applications and statement deletions invalidate ['summary'].
+  recurring: ['summary', 'recurring'] as const,
+  recurringMonth: (month?: string) => ['summary', 'recurring', 'month', month ?? null] as const,
+  recurringSuggestions: ['summary', 'recurring', 'suggestions'] as const,
   // Kept outside ['rules'] so saving a rule does not refetch an open preview.
   rulePreview: (conditions: RuleConditions | null) => ['rule-preview', conditions] as const,
   notifications: ['notifications', 'list'] as const,
@@ -397,6 +405,21 @@ export function useFidelityLots(): UseQueryResult<FidelityLots> {
   return useQuery({
     queryKey: queryKeys.fidelityLots,
     queryFn: getFidelityLots,
+  })
+}
+
+export function useRecurringPayments(month?: string): UseQueryResult<RecurringOverview> {
+  return useQuery({
+    queryKey: queryKeys.recurringMonth(month),
+    queryFn: () => getRecurringPayments(month),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useRecurringSuggestions(): UseQueryResult<RecurringSuggestion[]> {
+  return useQuery({
+    queryKey: queryKeys.recurringSuggestions,
+    queryFn: getRecurringSuggestions,
   })
 }
 

@@ -921,6 +921,12 @@ export interface PreviewOut {
   year_detected: boolean
 }
 
+export interface PriceIncreaseOut {
+  annual_delta: number
+  current: number
+  previous: number
+}
+
 export interface ProviderAllocationItem {
   label: string
   pct: number
@@ -1009,6 +1015,98 @@ export interface ReconciliationRowOut {
   expected: number
   matched: boolean
   period: string
+}
+
+export interface RecurringChargeOut {
+  amount: number
+  charged_on: string
+  description: string
+  transaction_id: number
+}
+
+export interface RecurringCreate {
+  account_id: number
+  amount: number
+  anchor_date: string
+  currency: string
+  interval_months: 1 | 2 | 3 | 6 | 12
+  match_text: string
+  name: string
+  reminder_days?: number | null
+  suggestion_key?: string | null
+  variable?: boolean
+}
+
+export interface RecurringDismiss {
+  suggestion_key: string
+}
+
+export interface RecurringOverviewOut {
+  month: string
+  series: RecurringPaymentOut[]
+  today: string
+  totals: RecurringTotalOut[]
+}
+
+export interface RecurringPaymentOut {
+  account_id: number
+  amount: number
+  anchor_date: string
+  annual_cost: number | null
+  currency: string
+  current_amount: number
+  due_in_month: string | null
+  history: RecurringChargeOut[]
+  id: number
+  increase: PriceIncreaseOut | null
+  interval_months: 1 | 2 | 3 | 6 | 12
+  match_text: string
+  name: string
+  next_date: string | null
+  reminder_days: number | null
+  status: 'active' | 'paused' | 'ended'
+  variable: boolean
+}
+
+export interface RecurringSaved {
+  id: number
+}
+
+export interface RecurringStatusIn {
+  status: 'active' | 'paused' | 'ended'
+}
+
+export interface RecurringSuggestionOut {
+  account_id: number
+  amount: number
+  anchor_date: string
+  currency: string
+  history: RecurringChargeOut[]
+  interval_months: 1 | 2 | 3 | 6 | 12
+  match_text: string
+  name: string
+  next_date: string
+  reminder_days: number | null
+  suggestion_key: string
+  variable: boolean
+}
+
+export interface RecurringTerms {
+  account_id: number
+  amount: number
+  anchor_date: string
+  currency: string
+  interval_months: 1 | 2 | 3 | 6 | 12
+  match_text: string
+  name: string
+  reminder_days?: number | null
+  variable?: boolean
+}
+
+export interface RecurringTotalOut {
+  annual: number
+  currency: string
+  monthly: number
 }
 
 export interface RuleApplyResult {

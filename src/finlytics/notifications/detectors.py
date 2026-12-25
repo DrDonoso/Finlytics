@@ -9,7 +9,7 @@ Each Detector:
     calling the UNCHANGED pure functions (compute_statement_reminder /
     compute_espp_reminder).  No reminder logic is duplicated here.
 
-Adding a new detector = append to REGISTRY.  No other code changes needed.
+Register each detector in REGISTRY and provide its in-app, push and Telegram texts.
 """
 
 from __future__ import annotations
@@ -22,6 +22,8 @@ from typing import Protocol, runtime_checkable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from finlytics.recurring.service import snapshots
 
 log = logging.getLogger(__name__)
 
@@ -268,12 +270,62 @@ class Modelo720Detector:
         ]
 
 
+class RenewalDetector:
+    id = "renewal"
+    is_condition = True
+
+    async def evaluate(
+        self, db: AsyncSession, user_id: int, *, today: date,
+    ) -> list[DetectedNotification]:
+        alerts = []
+        for item in await snapshots(db, user_id, today, source="renewal"):
+            row, due = item.payment, item.next_date
+            if due is None or row.reminder_days is None or (due - today).days > row.reminder_days:
+                continue
+            alerts.append(DetectedNotification(
+                source=self.id, type=self.id, severity="info",
+                dedup_key=f"renewal:{row.id}:{due:%Y-%m}",
+                title_key="notif.renewal", body_key="notif.renewal",
+                body_args={"name": row.name, "due": due.isoformat()},
+                action_link=f"/subscriptions?series={row.id}",
+            ))
+        return alerts
+
+
+class PriceIncreaseDetector:
+    id = "price_increase"
+    is_condition = True
+
+    async def evaluate(
+        self, db: AsyncSession, user_id: int, *, today: date,
+    ) -> list[DetectedNotification]:
+        alerts = []
+        for item in await snapshots(db, user_id, today, source="price_increase"):
+            row, change = item.payment, item.increase
+            if change is None:
+                continue
+            alerts.append(DetectedNotification(
+                source=self.id, type=self.id, severity="warning",
+                dedup_key=f"price_increase:{row.id}:{change.cycle:%Y-%m}",
+                title_key="notif.price_increase", body_key="notif.price_increase",
+                body_args={
+                    "name": row.name, "currency": row.currency,
+                    "previous": float(change.previous), "current": float(change.current),
+                    "annual_delta": float(change.annual_delta),
+                },
+                action_link=f"/subscriptions?series={row.id}",
+            ))
+        return alerts
+
+
 # ── Registry ──────────────────────────────────────────────────────────────────
 
 REGISTRY: list[Detector] = [
     StatementDetector(),
     EsppDetector(),
     Modelo720Detector(),
+    RenewalDetector(),
+    PriceIncreaseDetector(),
 ]
 """All active detectors.  Append a new Detector instance here to add a
 notification type — the orchestrator discovers it automatically."""

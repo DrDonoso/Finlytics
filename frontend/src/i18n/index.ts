@@ -650,6 +650,68 @@ export interface Dict {
   settingsGroupApp: string
   // ── Nav restructure — Finanzas group ──────────────────────────────────────
   navFinances: string
+  bills: {
+    nav: string
+    shortNav: string
+    title: string
+    add: string
+    edit: string
+    annual: string
+    monthly: string
+    upcoming: string
+    alerts: string
+    emptyMonth: string
+    forecastNote: string
+    noActive: string
+    payments: string
+    last: string
+    next: string
+    annualCost: string
+    estimated: string
+    frequency: string
+    intervals: Record<1 | 2 | 3 | 6 | 12, string>
+    priceIncrease: string
+    from: string
+    to: string
+    perYear: string
+    renewal: string
+    renewalDue: (name: string, date: string) => string
+    renewalIn: (days: number, formatted: string) => string
+    history: string
+    viewHistory: string
+    manage: string
+    noHistory: string
+    suggestions: string
+    suggestionNote: string
+    noSuggestions: string
+    evidence: string
+    review: string
+    confirm: string
+    dismiss: string
+    match: string
+    matchHint: string
+    billingDate: string
+    billingHint: string
+    variable: string
+    variableHint: string
+    reminder: string
+    reminderSet: (days: string) => string
+    off: string
+    reminderHint: string
+    invalidDays: string
+    invalidAmount: string
+    invalidTerms: string
+    conflict: string
+    saved: string
+    dismissed: string
+    pause: string
+    resume: string
+    end: string
+    paused: string
+    ended: string
+    endTitle: (name: string) => string
+    endHint: string
+  }
   financesOverviewTitle: string
   // ── Combined investments overview ─────────────────────────────────────────
   invCombinedTitle: string

@@ -22,6 +22,7 @@ import type {
   MortgageCharts, MortgageReconciliation, MortgagePrepayment, MortgagePrepaymentInput,
   MortgageSimulation, MortgageSimulationRequest, MortgageNetWorth, EuriborSeries,
   MortgagePaymentCandidates, WhatsNewState,
+  RecurringCreate, RecurringOverview, RecurringStatus, RecurringSuggestion, RecurringTerms,
 } from './types'
 import {
   mockGetAccounts, mockGetCategories, mockGetTags, mockGetTransactions,
@@ -78,7 +79,7 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
     _on401?.()
     throw new Error('HTTP 401 Unauthorized')
   }
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`)
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} ${res.statusText}`), { status: res.status })
   return res.json() as Promise<T>
 }
 
@@ -170,6 +171,40 @@ export async function getTags(): Promise<Tag[]> {
 export async function getTransactions(params?: TransactionsParams): Promise<TransactionPage> {
   if (USE_MOCK) return mockGetTransactions(params)
   return apiFetch<TransactionPage>(buildUrl('/api/transactions', params as Record<string, unknown>))
+}
+
+const RECURRING = '/api/recurring-payments'
+
+export function getRecurringPayments(month?: string): Promise<RecurringOverview> {
+  return apiFetch(buildUrl(RECURRING, { month }))
+}
+
+export function getRecurringSuggestions(): Promise<RecurringSuggestion[]> {
+  return apiFetch(`${RECURRING}/suggestions`)
+}
+
+function writeRecurring(path: string, method: 'POST' | 'PUT' | 'PATCH', body: object) {
+  return apiFetch<{ id: number }>(RECURRING + path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function createRecurringPayment(body: RecurringCreate) {
+  return writeRecurring('', 'POST', body)
+}
+
+export function updateRecurringPayment(id: number, body: RecurringTerms) {
+  return writeRecurring(`/${id}`, 'PUT', body)
+}
+
+export function setRecurringStatus(id: number, status: RecurringStatus) {
+  return writeRecurring(`/${id}/status`, 'PATCH', { status })
+}
+
+export function dismissRecurringSuggestion(key: string) {
+  return writeRecurring('/dismissals', 'POST', { suggestion_key: key })
 }
 
 export async function getOverview(params?: SummaryParams): Promise<Overview> {

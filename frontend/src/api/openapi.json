@@ -5432,6 +5432,29 @@
         "title": "PreviewOut",
         "type": "object"
       },
+      "PriceIncreaseOut": {
+        "properties": {
+          "annual_delta": {
+            "title": "Annual Delta",
+            "type": "number"
+          },
+          "current": {
+            "title": "Current",
+            "type": "number"
+          },
+          "previous": {
+            "title": "Previous",
+            "type": "number"
+          }
+        },
+        "required": [
+          "previous",
+          "current",
+          "annual_delta"
+        ],
+        "title": "PriceIncreaseOut",
+        "type": "object"
+      },
       "ProviderAllocationItem": {
         "description": "Provider slice in the by-provider allocation donut.",
         "properties": {
@@ -5965,6 +5988,563 @@
           "matched"
         ],
         "title": "ReconciliationRowOut",
+        "type": "object"
+      },
+      "RecurringChargeOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "charged_on": {
+            "format": "date",
+            "title": "Charged On",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "charged_on",
+          "description",
+          "amount"
+        ],
+        "title": "RecurringChargeOut",
+        "type": "object"
+      },
+      "RecurringCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "amount": {
+            "exclusiveMaximum": 1000000000000.0,
+            "exclusiveMinimum": 0.0,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "anchor_date": {
+            "format": "date",
+            "title": "Anchor Date",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "interval_months": {
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Interval Months",
+            "type": "integer"
+          },
+          "match_text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Match Text",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reminder_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Days"
+          },
+          "suggestion_key": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Key"
+          },
+          "variable": {
+            "default": false,
+            "title": "Variable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "match_text",
+          "account_id",
+          "currency",
+          "interval_months",
+          "anchor_date",
+          "amount"
+        ],
+        "title": "RecurringCreate",
+        "type": "object"
+      },
+      "RecurringDismiss": {
+        "properties": {
+          "suggestion_key": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Suggestion Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suggestion_key"
+        ],
+        "title": "RecurringDismiss",
+        "type": "object"
+      },
+      "RecurringOverviewOut": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringPaymentOut"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringTotalOut"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "month",
+          "series",
+          "totals"
+        ],
+        "title": "RecurringOverviewOut",
+        "type": "object"
+      },
+      "RecurringPaymentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "amount": {
+            "exclusiveMaximum": 1000000000000.0,
+            "exclusiveMinimum": 0.0,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "anchor_date": {
+            "format": "date",
+            "title": "Anchor Date",
+            "type": "string"
+          },
+          "annual_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Cost"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "current_amount": {
+            "title": "Current Amount",
+            "type": "number"
+          },
+          "due_in_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due In Month"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringChargeOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "increase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceIncreaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interval_months": {
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Interval Months",
+            "type": "integer"
+          },
+          "match_text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Match Text",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "next_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Date"
+          },
+          "reminder_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Days"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "variable": {
+            "default": false,
+            "title": "Variable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "match_text",
+          "account_id",
+          "currency",
+          "interval_months",
+          "anchor_date",
+          "amount",
+          "id",
+          "status",
+          "history",
+          "current_amount",
+          "annual_cost",
+          "next_date",
+          "due_in_month",
+          "increase"
+        ],
+        "title": "RecurringPaymentOut",
+        "type": "object"
+      },
+      "RecurringSaved": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RecurringSaved",
+        "type": "object"
+      },
+      "RecurringStatusIn": {
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RecurringStatusIn",
+        "type": "object"
+      },
+      "RecurringSuggestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "amount": {
+            "exclusiveMaximum": 1000000000000.0,
+            "exclusiveMinimum": 0.0,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "anchor_date": {
+            "format": "date",
+            "title": "Anchor Date",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringChargeOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "interval_months": {
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Interval Months",
+            "type": "integer"
+          },
+          "match_text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Match Text",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "next_date": {
+            "format": "date",
+            "title": "Next Date",
+            "type": "string"
+          },
+          "reminder_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Days"
+          },
+          "suggestion_key": {
+            "title": "Suggestion Key",
+            "type": "string"
+          },
+          "variable": {
+            "default": false,
+            "title": "Variable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "match_text",
+          "account_id",
+          "currency",
+          "interval_months",
+          "anchor_date",
+          "amount",
+          "suggestion_key",
+          "history",
+          "next_date"
+        ],
+        "title": "RecurringSuggestionOut",
+        "type": "object"
+      },
+      "RecurringTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "amount": {
+            "exclusiveMaximum": 1000000000000.0,
+            "exclusiveMinimum": 0.0,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "anchor_date": {
+            "format": "date",
+            "title": "Anchor Date",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "interval_months": {
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Interval Months",
+            "type": "integer"
+          },
+          "match_text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Match Text",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reminder_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Days"
+          },
+          "variable": {
+            "default": false,
+            "title": "Variable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "match_text",
+          "account_id",
+          "currency",
+          "interval_months",
+          "anchor_date",
+          "amount"
+        ],
+        "title": "RecurringTerms",
+        "type": "object"
+      },
+      "RecurringTotalOut": {
+        "properties": {
+          "annual": {
+            "title": "Annual",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "annual",
+          "monthly"
+        ],
+        "title": "RecurringTotalOut",
         "type": "object"
       },
       "RuleApplyResult": {
@@ -10568,6 +11148,265 @@
         "summary": "Unsubscribe",
         "tags": [
           "push"
+        ]
+      }
+    },
+    "/api/recurring-payments": {
+      "get": {
+        "operationId": "overview_api_recurring_payments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringOverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "recurring-payments"
+        ]
+      },
+      "post": {
+        "operationId": "create_payment_api_recurring_payments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Payment",
+        "tags": [
+          "recurring-payments"
+        ]
+      }
+    },
+    "/api/recurring-payments/dismissals": {
+      "post": {
+        "operationId": "dismiss_suggestion_api_recurring_payments_dismissals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringDismiss"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Suggestion",
+        "tags": [
+          "recurring-payments"
+        ]
+      }
+    },
+    "/api/recurring-payments/suggestions": {
+      "get": {
+        "operationId": "get_suggestions_api_recurring_payments_suggestions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringSuggestionOut"
+                  },
+                  "title": "Response Get Suggestions Api Recurring Payments Suggestions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Suggestions",
+        "tags": [
+          "recurring-payments"
+        ]
+      }
+    },
+    "/api/recurring-payments/{ident}": {
+      "put": {
+        "operationId": "edit_payment_api_recurring_payments__ident__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "title": "Ident",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringTerms"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Payment",
+        "tags": [
+          "recurring-payments"
+        ]
+      }
+    },
+    "/api/recurring-payments/{ident}/status": {
+      "patch": {
+        "operationId": "change_status_api_recurring_payments__ident__status_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "title": "Ident",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Status",
+        "tags": [
+          "recurring-payments"
         ]
       }
     },
