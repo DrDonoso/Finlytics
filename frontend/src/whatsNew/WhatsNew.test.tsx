@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createQueryClient } from '../api/queryClient'
 import { LanguageProvider } from '../i18n'
-import { NOTES } from './notes'
+import { NOTES, byKind } from './notes'
 import { WhatsNew } from './WhatsNew'
 
 let seen: string[] | null = null
@@ -54,7 +54,7 @@ describe('WhatsNew', () => {
     seen = []
     renderNews()
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent(NOTES[0].en.title)
+    expect(dialog).toHaveTextContent(byKind(NOTES)[0].en.title)
     expect(posts).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Got it!' }))
     await waitFor(() => expect(posts).toEqual([ALL_IDS]))

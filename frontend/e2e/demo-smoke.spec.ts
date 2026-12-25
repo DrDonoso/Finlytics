@@ -87,6 +87,29 @@ for (const { path, money } of ROUTES) {
   })
 }
 
+for (const [path, rows, sticky] of [
+  ['/transactions', ['.tx-table tbody tr'], '.td-amount'],
+  ['/mortgage', ['.mortgage-schedule__year', '.mortgage-schedule__month'], 'td:first-child'],
+] as const) {
+  test(`sticky cells follow the row highlight on ${path}`, async ({ page }) => {
+    await page.goto(path)
+    await signIn(page)
+    await page.mouse.move(0, 0)
+    for (const selector of rows) {
+      const row = page.locator(selector).first()
+      const cell = row.locator(sticky)
+      const resting = await cell.evaluate(el => getComputedStyle(el).backgroundColor)
+      await row.locator('td').nth(1).hover()
+      const highlighted = await row.evaluate(async el => {
+        await Promise.all(el.getAnimations().map(animation => animation.finished))
+        return getComputedStyle(el).backgroundColor
+      })
+      expect(highlighted).not.toBe(resting)
+      await expect(cell).toHaveCSS('background-color', highlighted)
+    }
+  })
+}
+
 for (const lang of ['en', 'es']) {
   test(`Fidelity KPIs fit their cards at desktop and mobile widths in ${lang}`, async ({ page }) => {
     await page.addInitScript(language => localStorage.setItem('finlytics_lang', language), lang)

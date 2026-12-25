@@ -111,7 +111,7 @@
 .mortgage-schedule__month {
   font-size: 12px;
   color: var(--text-muted);
-  background: rgba(var(--primary-rgb), 0.03);
+  background: color-mix(in srgb, var(--surface), var(--primary) 3%);
 }
 
 .mortgage-schedule__month .cat-td-name { padding-left: 24px; }
@@ -431,7 +431,7 @@
 
 .mortgage-schedule th, .mortgage-schedule td:first-child {
   position: sticky;
-  background: var(--surface);
+  background: inherit;
 }
 .mortgage-schedule th { top: 0; z-index: 2; }
 .mortgage-schedule td:first-child, .mortgage-schedule th:first-child { left: 0; box-shadow: 2px 0 var(--border); }
