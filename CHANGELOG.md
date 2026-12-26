@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261226.02] - 2026-12-26
+
+- fix: show the repriced mortgage instalment and compare investing (#171)
+
+
 ## [20261226] - 2026-12-26
 
 - feat: review internal transfers and notify on pending matches (#170)
