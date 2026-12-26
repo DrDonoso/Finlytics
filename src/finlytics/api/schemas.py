@@ -1739,7 +1739,7 @@ class SimulationRequest(BaseModel):
     payment_date: date
     mode: PrepaymentMode
     fee: float = 0.0
-    alt_return_pct: float | None = None
+    alt_return_pct: float | None = Field(default=None, ge=-100, allow_inf_nan=False)
 
     @field_validator("amount")
     @classmethod
@@ -1755,6 +1755,7 @@ class SimulationSideOut(BaseModel):
     total_interest: float
     total_paid: float
     monthly_payment: float
+    next_payment_date: date | None = None
 
 
 class SimulationOut(BaseModel):
@@ -1772,6 +1773,7 @@ class SimulationOut(BaseModel):
     worth_it: bool | None = None
     balance_before: list[BalancePointOut] = []
     balance_after: list[BalancePointOut] = []
+    balance_invested: list[BalancePointOut] = []
 
 
 class MortgageNetWorthOut(BaseModel):

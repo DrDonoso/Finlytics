@@ -1,5 +1,6 @@
 """Tests for the prepayment simulator."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal as D
 
@@ -57,6 +58,29 @@ class TestReducePayment:
     def test_saves_interest(self, result):
         assert result.interest_saved > 0
 
+    def test_before_the_due_day_compares_the_first_repriced_instalment(self):
+        spec = replace(SPEC, start_date=date(2024, 1, 31), payment_day=31)
+        result = simulate_prepayment(spec, D("20000"), date(2025, 1, 4), "reduce_payment")
+        january = result.after_schedule.row_on(date(2025, 1, 31))
+        february = result.after_schedule.row_on(date(2025, 2, 28))
+
+        assert january.prepayment == D("20000")
+        assert january.payment == result.before.monthly_payment
+        assert result.after.monthly_payment == february.payment < january.payment
+        assert result.before.next_payment_date == result.after.next_payment_date == february.date
+        assert result.payment_delta == february.payment - january.payment
+
+    def test_paying_off_the_loan_does_not_repeat_the_last_instalment(self):
+        result = simulate_prepayment(
+            SPEC, SPEC.initial_principal, date(2025, 1, 1), "reduce_payment",
+            alt_return_pct=D("4"),
+        )
+        assert result.after.monthly_payment == 0
+        assert result.after.next_payment_date is None
+        assert result.alternative_gain is None
+        assert not result.balance_invested
+        assert result.implied_annual_return is None
+
 
 class TestComparison:
     def test_reducing_term_beats_reducing_payment(self):
@@ -85,17 +109,35 @@ class TestImpliedReturn:
 
 
 class TestAlternativeInvestment:
+    @pytest.mark.parametrize("day", [1, 15, 31])
+    def test_compounds_only_for_months_after_the_prepayment(self, day):
+        spec = replace(SPEC, payment_day=15, term_months=25)
+        result = simulate_prepayment(
+            spec, D("10000"), date(2025, 1, day), "reduce_payment",
+            alt_return_pct=D("5"),
+        )
+        assert result.after.end_date == date(2026, 1, 15)
+        assert result.balance_invested[0] == (date(2025, 1, day), D("10000"))
+        assert result.balance_invested[1] == (date(2025, 2, 15), D("10040.74"))
+        assert result.balance_invested[-1] == (result.after.end_date, D("10500"))
+        assert result.alternative_gain == D("500.00")
+
     def test_not_computed_when_no_rate_is_given(self):
         result = _simulate("reduce_term")
         assert result.alternative_gain is None
+        assert result.balance_invested == []
         assert result.worth_it is None
 
     def test_a_high_alternative_return_wins(self):
         result = _simulate("reduce_term", alt_return_pct=D("12"))
+        assert result.balance_invested[-1] == (
+            result.after.end_date, result.amount + result.alternative_gain,
+        )
         assert result.worth_it is False
 
     def test_a_zero_alternative_return_loses(self):
         result = _simulate("reduce_term", alt_return_pct=D("0"))
+        assert {value for _, value in result.balance_invested} == {result.amount}
         assert result.alternative_gain == D("0.00")
         assert result.worth_it is True
 

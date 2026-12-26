@@ -7725,6 +7725,14 @@
             "title": "Balance Before",
             "type": "array"
           },
+          "balance_invested": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BalancePointOut"
+            },
+            "title": "Balance Invested",
+            "type": "array"
+          },
           "before": {
             "$ref": "#/components/schemas/SimulationSideOut"
           },
@@ -7798,6 +7806,7 @@
           "alt_return_pct": {
             "anyOf": [
               {
+                "minimum": -100.0,
                 "type": "number"
               },
               {
@@ -7858,6 +7867,18 @@
           "months": {
             "title": "Months",
             "type": "integer"
+          },
+          "next_payment_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Payment Date"
           },
           "total_interest": {
             "title": "Total Interest",

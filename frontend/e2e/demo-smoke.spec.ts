@@ -583,7 +583,7 @@ for (const lang of ['es', 'en']) {
   })
 }
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 390, 320]) {
   test(`the prepayment dialog is accessible and dismisses safely at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/mortgage')
@@ -601,11 +601,39 @@ for (const width of [1280, 390]) {
       expect(bottom).toBeCloseTo(850, 0)
     }
     await dialog.getByLabel('Amount to prepay', { exact: true }).fill('5.000,00')
+    await dialog.getByLabel('Alternative annual return (%)').fill('4')
+    const reduce = dialog.getByRole('button', { name: en.mortgageModeReducePayment, exact: true })
+    await reduce.click()
     await dialog.getByRole('button', { name: 'Simulate', exact: true }).click()
     await expect(dialog.getByText('Interest saved', { exact: true })).toBeVisible()
+    await expect(dialog.getByText(en.mortgageSimNewPayment)).toBeInViewport()
+    const chart = dialog.locator('.mortgage-sim__chart')
+    await expect(chart.locator('.recharts-line-curve')).toHaveCount(3)
+    await expect(chart.getByText(en.mortgageSimInvested, { exact: true })).toBeVisible()
+    const verdict = dialog.getByText(en.mortgageSimInvestAhead)
+    await verdict.scrollIntoViewIfNeeded()
+    await expect(verdict).toBeInViewport()
+    const chartBottom = await chart.evaluate(el => el.getBoundingClientRect().bottom)
+    expect(await verdict.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(chartBottom)
+    await expect.poll(() => dialog.locator('.modal-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
     await expectAccessible(page)
+    for (const [mode, text] of [
+      [en.mortgageModeReduceTerm, en.mortgageModeReduceTermInfo],
+      [en.mortgageModeReducePayment, en.mortgageModeReducePaymentInfo],
+    ]) {
+      const help = dialog.getByRole('button', { name: en.mortgageSimModeHelp(mode) })
+      await expect(help).toHaveText('?')
+      await help.click()
+      await expect(dialog.getByText(text)).toBeInViewport()
+      await page.keyboard.press('Escape')
+      await expect(dialog.getByText(text)).toBeHidden()
+      await expect(reduce).toHaveAttribute('aria-pressed', 'true')
+      await expect(verdict).toBeVisible()
+    }
     await dialog.getByLabel('Amount to prepay', { exact: true }).fill('10000')
     await expect(dialog.getByText('Interest saved', { exact: true })).toBeHidden()
+    await expect(verdict).toBeHidden()
+    await expect(chart).toBeHidden()
     await expect(dialog.getByRole('button', { name: 'Recalculate' })).toBeEnabled()
 
     await page.keyboard.press('Escape')

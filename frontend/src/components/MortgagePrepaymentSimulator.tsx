@@ -1,14 +1,16 @@
 import { useId, useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import type { MortgageSimulation, MortgageSimulationRequest, PrepaymentMode } from '../api/types'
 import { simulateMortgagePrepayment, createMortgagePrepayment } from '../api/client'
 import { errorMessage } from '../api/errors'
 import Modal from './Modal'
 import { IconAlert, IconClose } from './icons'
+import InfoTip from './InfoTip'
+import { MortgageSimulationChart } from './MortgageCharts'
 import DatePicker from './DatePicker'
 import { IS_DEMO } from '../demo/config'
 import { formatDate, useT } from '../i18n'
 import Money, { Percent } from './Money'
+import { formatMonth } from '../utils'
 import { todayIso } from '../utils/dates'
 import NumericInput from './NumericInput'
 import { isBlank, isMalformed, parseAmount, parseDecimal, parseOptional, parseOr } from '../utils/parseNumber'
@@ -19,31 +21,56 @@ interface Props {
   onApplied: () => void
 }
 
-/** Merge both balance curves into a single series keyed by date, for one chart. */
-function mergeCurves(sim: MortgageSimulation) {
-  const map = new Map<string, { date: string; before?: number; after?: number }>()
-  for (const p of sim.balance_before) {
-    map.set(p.date, { date: p.date, before: p.balance })
+interface Calculation {
+  request: MortgageSimulationRequest
+  result: MortgageSimulation
+}
+
+function revealSummary(node: HTMLDivElement | null) {
+  node?.scrollIntoView?.({ block: 'nearest' })
+}
+
+function SavingsComparison({ request, result }: Calculation) {
+  const { t, locale, formatPercent } = useT()
+  const rate = request.alt_return_pct
+  const gain = result.alternative_gain
+  const fee = <span>{t.mortgageSimFee}: <Money value={result.fee} /></span>
+  if (rate == null || gain == null || result.worth_it == null || !result.after.end_date) {
+    return (
+      <div className="mortgage-sim__net">
+        {fee} · {t.mortgageSimNetSaving}: <Money value={result.net_saving} />
+        <p>{rate == null ? t.mortgageSimEnterRate : t.mortgageSimNoHorizon}</p>
+      </div>
+    )
   }
-  for (const p of sim.balance_after) {
-    const entry = map.get(p.date) ?? { date: p.date }
-    entry.after = p.balance
-    map.set(p.date, entry)
-  }
-  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
+
+  const difference = Math.abs(result.net_saving - gain)
+  const verdict = difference === 0 ? t.mortgageSimTie
+    : result.worth_it ? t.mortgageSimPrepayAhead : t.mortgageSimInvestAhead
+  const from = formatMonth(request.payment_date.slice(0, 7), locale)
+  const until = formatMonth(result.after.end_date.slice(0, 7), locale)
+  return (
+    <div className="mortgage-sim__comparison">
+      <strong>{t.mortgageSimCompare(formatPercent(rate, { decimals: 3, minDecimals: 0 }))}</strong>
+      <dl>
+        <div><dt>{t.mortgageSimNetSaving}</dt><dd><Money value={result.net_saving} /></dd></div>
+        <div><dt>{t.mortgageSimAlternative}</dt><dd><Money value={gain} /></dd></div>
+        <div><dt>{t.mortgageSimDifference}</dt><dd><Money value={difference} /></dd></div>
+      </dl>
+      <p>{fee} · {t.mortgageScenario(from, until)}</p>
+      <strong className="mortgage-sim__verdict" role="status">{verdict}</strong>
+    </div>
+  )
 }
 
 export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApplied }: Props) {
-  const { t, lang, formatCurrency, formatCompactCurrency, formatPercent } = useT()
+  const { t, lang, formatCurrency } = useT()
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayIso)
   const [mode, setMode] = useState<PrepaymentMode>('reduce_term')
   const [fee, setFee] = useState('0')
   const [altReturn, setAltReturn] = useState('')
-  const [calculation, setCalculation] = useState<{
-    request: MortgageSimulationRequest
-    result: MortgageSimulation
-  } | null>(null)
+  const [calculation, setCalculation] = useState<Calculation | null>(null)
   const [changed, setChanged] = useState(false)
   const result = calculation?.result
   const [loading, setLoading] = useState(false)
@@ -54,8 +81,9 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
   const amountValue = parseAmount(amount)
   const feeValue = parseOr(fee, parseAmount, 0)
   const altValue = parseOptional(altReturn, parseDecimal)
-  const altInvalid = isMalformed(altReturn, parseDecimal)
-  const canRun = amountValue > 0 && date !== '' && Number.isFinite(feeValue) && feeValue >= 0 && !altInvalid
+  const altError = isMalformed(altReturn, parseDecimal) ? t.formInvalidNumber
+    : altValue != null && altValue < -100 ? t.mortgageSimReturnTooLow : null
+  const canRun = amountValue > 0 && date !== '' && Number.isFinite(feeValue) && feeValue >= 0 && !altError
 
   const amountError = isBlank(amount)
     ? null
@@ -63,7 +91,6 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
       ? t.formInvalidNumber
       : amountValue <= 0 ? t.formPositiveNumber : null
   const feeError = isMalformed(fee, parseAmount) || feeValue < 0 ? t.formInvalidNumber : null
-  const altError = altInvalid ? t.formInvalidNumber : null
 
   function edit<T>(set: (value: T) => void, value: T) {
     if (loading || applying) return
@@ -103,7 +130,10 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
     }
   }
 
-  const curves = result ? mergeCurves(result) : []
+  const modes = [
+    { value: 'reduce_term', label: t.mortgageModeReduceTerm, help: t.mortgageModeReduceTermInfo },
+    { value: 'reduce_payment', label: t.mortgageModeReducePayment, help: t.mortgageModeReducePaymentInfo },
+  ] as const
 
   return (
     <Modal onDismiss={onClose} disabled={applying} labelledBy={titleId} className="modal-wide">
@@ -131,26 +161,27 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
             </div>
             <div className="form-group">
               <label htmlFor="sim-alt">{t.mortgageSimAltReturn} (%)</label>
-              <NumericInput id="sim-alt" value={altReturn} onChange={v => edit(setAltReturn, v)} error={altError} placeholder="4" />
+              <NumericInput id="sim-alt" value={altReturn} onChange={v => edit(setAltReturn, v)} error={altError} />
               <span className="form-hint">{t.mortgageSimAltReturnInfo}</span>
             </div>
           </div>
 
-          <div className="form-group">
+          <div className="form-group mortgage-sim__modes">
             <span>{t.mortgageSimMode}</span>
             <div className="theme-segmented" role="group" aria-label={t.mortgageSimMode}>
-              <button
-                type="button"
-                className={`theme-seg-btn${mode === 'reduce_term' ? ' active' : ''}`}
-                onClick={() => { if (mode !== 'reduce_term') edit(setMode, 'reduce_term') }}
-                aria-pressed={mode === 'reduce_term'}
-              >{t.mortgageModeReduceTerm}</button>
-              <button
-                type="button"
-                className={`theme-seg-btn${mode === 'reduce_payment' ? ' active' : ''}`}
-                onClick={() => { if (mode !== 'reduce_payment') edit(setMode, 'reduce_payment') }}
-                aria-pressed={mode === 'reduce_payment'}
-              >{t.mortgageModeReducePayment}</button>
+              {modes.map(({ value, label, help }) => (
+                <div key={value} className="mortgage-sim__mode">
+                  <button
+                    type="button"
+                    className={`theme-seg-btn${mode === value ? ' active' : ''}`}
+                    onClick={() => { if (mode !== value) edit(setMode, value) }}
+                    aria-pressed={mode === value}
+                  >{label}</button>
+                  <InfoTip label={t.mortgageSimModeHelp(label)} text={help}>
+                    <span aria-hidden="true">?</span>
+                  </InfoTip>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -162,22 +193,36 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
 
           {error && <div role="alert" className="state-box error"><IconAlert size={26} className="icon" /><span>{error}</span></div>}
 
-          {result && (
-            <>
-              <div className="mortgage-sim__headline">
+          {calculation && result && (
+            <div ref={revealSummary}>
+              <div className="mortgage-sim__headline" role="status">
                 <div className="mortgage-sim__headline-item">
                   <span className="mortgage-sim__key">{t.mortgageSimInterestSaved}</span>
-                  <span className="mortgage-sim__value inv-kpi-card__value--pos private">{formatCurrency(result.interest_saved)}</span>
+                  <Money className="mortgage-sim__value inv-kpi-card__value--pos" value={result.interest_saved} />
                 </div>
                 <div className="mortgage-sim__headline-item">
-                  <span className="mortgage-sim__key">{t.mortgageSimMonthsSaved}</span>
-                  <span className="mortgage-sim__value">{result.months_saved} {t.mortgageMonthsShort}</span>
+                  {result.mode === 'reduce_payment' ? (
+                    <>
+                      <span className="mortgage-sim__key">
+                        {t.mortgageSimNewPayment}
+                        {result.after.next_payment_date && <span>· {formatDate(result.after.next_payment_date, lang)}</span>}
+                      </span>
+                      <span className="mortgage-sim__value">
+                        <Money value={result.after.monthly_payment} /> <small>(<Money signed value={result.payment_delta} />)</small>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="mortgage-sim__key">{t.mortgageSimMonthsSaved}</span>
+                      <span className="mortgage-sim__value">{result.months_saved} {t.mortgageMonthsShort}</span>
+                    </>
+                  )}
                 </div>
                 <div className="mortgage-sim__headline-item">
-                  <span className="mortgage-sim__key">{t.mortgageSimImpliedReturn}</span>
-                  <span className="mortgage-sim__value">
-                    <Percent value={result.implied_annual_return} decimals={2} />
+                  <span className="mortgage-sim__key">
+                    {t.mortgageSimImpliedReturn} <InfoTip text={t.mortgageSimImpliedReturnInfo} />
                   </span>
+                  <Percent className="mortgage-sim__value" value={result.implied_annual_return} decimals={2} />
                 </div>
               </div>
 
@@ -191,7 +236,11 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
                 </thead>
                 <tbody>
                   <tr className="cat-row">
-                    <td className="cat-td-name">{t.mortgageKpiPayment}</td>
+                    <td className="cat-td-name">
+                      {result.before.next_payment_date
+                        ? t.mortgageSimPaymentOn(formatDate(result.before.next_payment_date, lang))
+                        : t.mortgageColPayment}
+                    </td>
                     <td className="cat-td-num private">{formatCurrency(result.before.monthly_payment)}</td>
                     <td className="cat-td-num private">{formatCurrency(result.after.monthly_payment)}</td>
                   </tr>
@@ -208,35 +257,9 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
                 </tbody>
               </table>
 
-              <div className="mortgage-sim__verdict">
-                <span>{t.mortgageSimFee}: <Money value={result.fee} /> · {t.mortgageSimNetSaving}: <Money value={result.net_saving} /></span>
-                {result.alternative_gain != null && altValue != null && result.after.end_date && (
-                  <>
-                    <span>{t.mortgageScenario(formatPercent(altValue, { decimals: 2 }), formatDate(date, lang), formatDate(result.after.end_date, lang))}</span>
-                    <span>{t.mortgageSimAlternative}: <Money value={result.alternative_gain} /></span>
-                    <strong>{t.mortgageDifference}: <Money signed value={result.net_saving - result.alternative_gain} /></strong>
-                  </>
-                )}
-              </div>
-
-              <div className="mortgage-sim__chart">
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={curves}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="date" tickFormatter={v => formatDate(v, lang)} tick={{ fontSize: 12 }} minTickGap={40} />
-                    <YAxis tick={{ fontSize: 11 }} width="auto" tickFormatter={v => formatCompactCurrency(Number(v))} />
-                    <Tooltip
-                      labelFormatter={v => formatDate(String(v), lang)}
-                      contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 }}
-                      formatter={value => formatCurrency(Number(value))}
-                    />
-                    <Legend />
-                    <Line type="monotone" dataKey="before" name={t.mortgageSimBefore} stroke="#94a3b8" dot={false} strokeWidth={2} />
-                    <Line type="monotone" dataKey="after" name={t.mortgageSimAfter} stroke="var(--primary)" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </>
+              <MortgageSimulationChart result={result} />
+              <SavingsComparison {...calculation} />
+            </div>
           )}
         </div>
 

@@ -22,7 +22,8 @@ import type {
   BudgetCategory, BudgetOverview, BudgetSuggestion,
   CombinedOverview, DaySummary, FidelityEvolution, FidelityKpis, FidelityLots,
   FidelityReminderResponse, InvestmentConnection, InvestmentPortfolio,
-  MerchantSummary, MonthSummary, MortgageSimulation, Overview, SummaryMonths,
+  MerchantSummary, MonthSummary, MortgageBalancePoint, MortgageSimulation, MortgageSimulationRequest,
+  Overview, SummaryMonths,
   RecurringOverview, RecurringPayment, RecurringSuggestion, Tag, Transaction, TransactionPage, TransactionPatch,
   LedgerView, TransferLeg, TransferPage, TransferPair,
 } from '../api/types'
@@ -539,13 +540,7 @@ export function mortgageNetWorth() { return scenario.mortgage.netWorth }
 
 /** Simulate a prepayment against the demo mortgage. Mirrors the backend delta:
  *  two schedules, one with the extra payment, and the difference between them. */
-export function simulateMortgagePrepayment(req: {
-  amount: number
-  payment_date: string
-  mode: 'reduce_term' | 'reduce_payment'
-  fee?: number
-  alt_return_pct?: number | null
-}): MortgageSimulation {
+export function simulateMortgagePrepayment(req: MortgageSimulationRequest): MortgageSimulation {
   const m = scenario.mortgage.detail
   const terms = {
     principal: m.initial_principal,
@@ -567,14 +562,16 @@ export function simulateMortgagePrepayment(req: {
   })
 
   const round2 = (v: number) => Math.round(v * 100) / 100
+  const monthEnd = monthRange(req.payment_date.slice(0, 7)).to
   const side = (rows: typeof before) => {
-    const upcoming = rows.find(r => r.date > req.payment_date) ?? rows[rows.length - 1]
+    const upcoming = rows.find(r => r.date > monthEnd)
     return {
       months: rows.length,
       end_date: rows[rows.length - 1]?.date ?? null,
       total_interest: round2(rows.reduce((s, r) => s + r.interest, 0)),
       total_paid: round2(rows.reduce((s, r) => s + r.payment + r.prepayment + r.fee, 0)),
       monthly_payment: upcoming?.payment ?? 0,
+      next_payment_date: upcoming?.date ?? null,
     }
   }
 
@@ -585,16 +582,24 @@ export function simulateMortgagePrepayment(req: {
   const netSaving = round2(interestSaved - fee)
 
   // The cash stays committed for whatever is left of the loan after the payment.
-  const monthsCommitted = after.filter(r => r.date >= req.payment_date).length
-  const years = monthsCommitted / 12
+  const remaining = after.filter(r => r.date > monthEnd)
+  const years = remaining.length / 12
   const implied = req.amount > 0 && years > 0
     ? Math.round((interestSaved / req.amount / years) * 100 * 1000) / 1000
     : null
 
+  const invested: MortgageBalancePoint[] = []
   let alternativeGain: number | null = null
   let worthIt: boolean | null = null
   if (req.alt_return_pct != null && years > 0) {
-    alternativeGain = round2(req.amount * Math.pow(1 + req.alt_return_pct / 100, years) - req.amount)
+    const principal = round2(req.amount)
+    const annualFactor = 1 + req.alt_return_pct / 100
+    invested.push({ date: req.payment_date, balance: principal, projected: true })
+    for (const [index, row] of remaining.entries()) {
+      const balance = round2(principal * Math.pow(annualFactor, (index + 1) / 12))
+      invested.push({ date: row.date, balance, projected: true })
+    }
+    alternativeGain = round2(invested[invested.length - 1].balance - principal)
     worthIt = netSaving >= alternativeGain
   }
 
@@ -613,5 +618,6 @@ export function simulateMortgagePrepayment(req: {
     worth_it: worthIt,
     balance_before: before.map(r => ({ date: r.date, balance: r.closing_balance, projected: false })),
     balance_after: after.map(r => ({ date: r.date, balance: r.closing_balance, projected: false })),
+    balance_invested: invested,
   }
 }

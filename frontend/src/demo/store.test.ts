@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest'
+import { isoDate } from '../utils/dates'
 import { buildScenario } from './scenario'
 import {
-  byAccount, byCategory, confirmSampleStatement, listTransactions, listTransfers, overview,
+  byAccount, byCategory, confirmSampleStatement, listTransactions, listTransfers, mortgage, overview,
   patchTransaction, recurringPayments, recurringSuggestions, reviewSampleStatement, sampleStatement,
+  simulateMortgagePrepayment,
 } from './store'
 
 it('excludes the confirmed savings pair only in spending and keeps each account movement', () => {
@@ -18,6 +20,28 @@ it('excludes the confirmed savings pair only in spending and keeps each account 
   expect(pair.debit.account).not.toBe(pair.credit.account)
   expect(pair.credit.amount).toBe(-pair.debit.amount)
   expect(listTransactions({ ...period, view: 'spending' }).total).toBe(flow.num_transactions - 2)
+})
+
+it('compares the same instalment and investment horizon on either side of the due day', () => {
+  const now = new Date()
+  const month = isoDate(now).slice(0, 7)
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, mortgage().payment_day)
+  const simulate = (day: string) => simulateMortgagePrepayment({
+    amount: 10000, mode: 'reduce_payment', payment_date: `${month}-${day}`, alt_return_pct: 4,
+  })
+  const early = simulate('01')
+  const late = simulate('28')
+  expect(early.after.monthly_payment).toBeLessThan(early.before.monthly_payment)
+  expect(early.after.next_payment_date).toBe(isoDate(next))
+  expect(early.after.next_payment_date).toBe(early.before.next_payment_date)
+  expect(early.after).toEqual(late.after)
+  expect(early.alternative_gain).toBeGreaterThan(0)
+  expect(early.alternative_gain).toBe(late.alternative_gain)
+  expect(early.balance_invested[0]).toMatchObject({ date: `${month}-01`, balance: 10000 })
+  expect(early.balance_invested[12].balance).toBe(10400)
+  const last = early.balance_invested[early.balance_invested.length - 1]
+  expect(last.date).toBe(early.after.end_date)
+  expect(last.balance - early.amount).toBeCloseTo(early.alternative_gain!, 2)
 })
 
 it('dates the sample in the last complete local month without seeding it into the ledger', () => {

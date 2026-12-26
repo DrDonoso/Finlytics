@@ -1,0 +1,13 @@
+{
+  "kind": "fixed",
+  "icon": "building",
+  "link": "/mortgage",
+  "es": {
+    "title": "El simulador muestra la nueva cuota y su fecha",
+    "body": "Ya ves la cuota del siguiente vencimiento aunque simules antes del recibo del mes. Pulsa «?» para entender la diferencia entre reducir plazo y cuota. Si indicas una rentabilidad anual, el gráfico muestra la inversión y el resultado señala qué opción sale mejor y por cuánto."
+  },
+  "en": {
+    "title": "See your new mortgage instalment and its due date",
+    "body": "See the following month's instalment even when you simulate before the due day. Select ? to learn about reducing the term or the instalment. Enter an annual return to plot the investment and see which option comes out ahead and by how much."
+  }
+}
