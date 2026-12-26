@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261226.03] - 2026-12-26
+
+- fix: open mortgage mode help on hover at the selector corners (#172)
+
+
 ## [20261226.02] - 2026-12-26
 
 - fix: show the repriced mortgage instalment and compare investing (#171)
