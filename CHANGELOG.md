@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261226] - 2026-12-26
+
+- feat: review internal transfers and notify on pending matches (#170)
+
+
 ## [20261225.03] - 2026-12-25
 
 - feat: track spending against monthly category budgets (#169)
