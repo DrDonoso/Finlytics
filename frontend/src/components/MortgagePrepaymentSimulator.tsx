@@ -177,7 +177,7 @@ export default function MortgagePrepaymentSimulator({ mortgageId, onClose, onApp
                     onClick={() => { if (mode !== value) edit(setMode, value) }}
                     aria-pressed={mode === value}
                   >{label}</button>
-                  <InfoTip label={t.mortgageSimModeHelp(label)} text={help}>
+                  <InfoTip hover label={t.mortgageSimModeHelp(label)} text={help}>
                     <span aria-hidden="true">?</span>
                   </InfoTip>
                 </div>

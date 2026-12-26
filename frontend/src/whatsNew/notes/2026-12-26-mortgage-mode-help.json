@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "icon": "building",
+  "link": "/mortgage",
+  "es": {
+    "title": "Ayuda al pasar el ratón en el simulador de hipoteca",
+    "body": "Pasa el ratón por el «?» de la esquina superior derecha de cada modalidad para ver qué cambia al reducir plazo o cuota. También puedes usar el tabulador o tocar el «?» en el móvil sin cambiar tu selección."
+  },
+  "en": {
+    "title": "Hover help in the mortgage simulator",
+    "body": "Hover over the question mark in the top-right corner of each option to compare reducing the term or the instalment. You can also focus it with Tab or tap it on a touchscreen without changing your selection."
+  }
+}

@@ -583,6 +583,23 @@ for (const lang of ['es', 'en']) {
   })
 }
 
+test.describe('prepayment help on touchscreens', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 850 } })
+
+  test('tapping a question mark explains the other option without selecting it', async ({ page }) => {
+    await page.goto('/mortgage')
+    await signIn(page)
+    await page.getByRole('button', { name: en.mortgagePrepaymentAdd, exact: true }).tap()
+    const dialog = page.getByRole('dialog', { name: en.mortgageSimulatorTitle })
+    const help = dialog.getByRole('button', { name: en.mortgageSimModeHelp(en.mortgageModeReducePayment) })
+    await help.tap()
+    await expect(dialog.getByText(en.mortgageModeReducePaymentInfo)).toBeInViewport({ ratio: 1 })
+    await help.tap()
+    await expect(dialog.getByText(en.mortgageModeReducePaymentInfo)).toBeHidden()
+    await expect(dialog.getByRole('button', { name: en.mortgageModeReduceTerm, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
 for (const width of [1280, 390, 320]) {
   test(`the prepayment dialog is accessible and dismisses safely at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 })
@@ -621,12 +638,35 @@ for (const width of [1280, 390, 320]) {
       [en.mortgageModeReduceTerm, en.mortgageModeReduceTermInfo],
       [en.mortgageModeReducePayment, en.mortgageModeReducePaymentInfo],
     ]) {
+      const selector = dialog.getByRole('button', { name: mode, exact: true })
       const help = dialog.getByRole('button', { name: en.mortgageSimModeHelp(mode) })
+      const tip = dialog.getByText(text)
       await expect(help).toHaveText('?')
-      await help.click()
-      await expect(dialog.getByText(text)).toBeInViewport()
+      await help.hover()
+      await expect(tip).toBeInViewport({ ratio: 1 })
+      const box = await selector.boundingBox()
+      const badge = await help.locator('span').boundingBox()
+      const panel = await tip.boundingBox()
+      if (!box || !badge || !panel) throw new Error(`Missing ${mode} or its help`)
+      expect(badge.x + badge.width / 2).toBeCloseTo(box.x + box.width, 0)
+      expect(badge.y + badge.height / 2).toBeCloseTo(box.y, 0)
+      await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2, { steps: 16 })
+      await expect(tip).toBeVisible()
+      await page.mouse.move(0, 0)
+      await expect(tip).toBeHidden()
+
+      await help.hover()
+      await expect(tip).toBeVisible()
       await page.keyboard.press('Escape')
-      await expect(dialog.getByText(text)).toBeHidden()
+      await expect(tip).toBeHidden()
+      await help.click()
+      await expect(tip).toBeHidden()
+      await page.mouse.move(0, 0)
+      await selector.press('Tab')
+      await expect(help).toBeFocused()
+      await expect(tip).toBeVisible()
+      await page.keyboard.press('Tab')
+      await expect(tip).toBeHidden()
       await expect(reduce).toHaveAttribute('aria-pressed', 'true')
       await expect(verdict).toBeVisible()
     }
