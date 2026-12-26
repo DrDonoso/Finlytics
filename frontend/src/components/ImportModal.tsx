@@ -11,6 +11,7 @@ import { useT, type Dict, paletteColor } from '../i18n'
 import ImportPreviewTable, { ImportTotals, type EditRow } from './ImportPreviewTable'
 import RuleFormModal from './RuleFormModal'
 import Modal from './Modal'
+import { transferLink } from './FinanceNav'
 import { useToast } from '../contexts/ToastContext'
 import { todayIso } from '../utils/dates'
 import { isMalformed, parseAmount } from '../utils/parseNumber'
@@ -597,20 +598,21 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
   }
 
   // ── S5: Confirm all ───────────────────────────────────────────────────────
-  async function handleConfirmAll() {
-    if (phase !== 'preview' || checking || failedChecks.length) return
+  async function handleConfirmAll(retryId?: number) {
+    if (phase !== (retryId == null ? 'preview' : 'summary') || checking || failedChecks.length) return
     setPhase('confirming')
     const dbTagNames = new Set(allTags.map(tag => tag.name))
     const snapshot = fileItems
 
     for (let i = 0; i < snapshot.length; i++) {
       const fi = snapshot[i]
+      if (retryId != null && (fi.id !== retryId || fi.confirmStatus !== 'error')) continue
       if (fi.extractStatus !== 'done' || !fi.preview || !fi.rows.length) continue
 
       const { name: accountName, number: accountNumber } = resolveAccount(fi, newIbanEntries)
 
       setFileItems(prev => prev.map((item, idx) =>
-        idx === i ? { ...item, confirmStatus: 'running' } : item
+        idx === i ? { ...item, confirmStatus: 'running', confirmError: null } : item
       ))
 
       try {
@@ -1068,6 +1070,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
     const errorItems  = fileItems.filter(fi => fi.confirmStatus === 'error' || fi.extractStatus === 'error')
     const totalInserted = doneItems.reduce((s, fi) => s + (fi.confirmResult?.num_inserted ?? 0), 0)
     const totalDupes    = doneItems.reduce((s, fi) => s + (fi.confirmResult?.num_duplicates ?? 0), 0)
+    const proposals = doneItems.reduce((sum, fi) => sum + (fi.confirmResult?.transfer_proposals ?? 0), 0)
 
     return (
       <div className="batch-summary-section">
@@ -1081,6 +1084,12 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
           )}
         </div>
 
+        {proposals > 0 && (
+          <p role="status">
+            {t.transfers.newPairs(proposals)}{' '}
+            <Link to={transferLink('pending')} onClick={handleClose}>{t.transfers.review}</Link>
+          </p>
+        )}
         {doneItems.some(fi => fi.confirmResult?.summary_job_id != null) && (
           <p role="status">
             {t.importSummaryQueued}{' '}
@@ -1102,6 +1111,9 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
               return (
                 <li key={fi.id} className="batch-detail-row batch-detail-row--error">
                   {t.batchSummaryFileError(fi.file.name, fi.confirmError ?? '')}
+                  <button type="button" className="btn-secondary" onClick={() => handleConfirmAll(fi.id)}>
+                    {t.batchRetryFile}
+                  </button>
                 </li>
               )
             }
@@ -1160,7 +1172,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
           <button type="button" className="btn-secondary" onClick={backToAccounts}>{t.importBack}</button>
           <button
             className="btn-primary"
-            onClick={handleConfirmAll}
+            onClick={() => handleConfirmAll()}
             disabled={rows.length === 0 || checking || failedChecks.length > 0}
           >
             {t.batchConfirmAllBtn(rows.length)}

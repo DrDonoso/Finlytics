@@ -1,9 +1,16 @@
 import { createContext, createElement, useContext, useState, useCallback, useEffect } from 'react'
 import type { ReactNode } from 'react'
+import type { LedgerView } from '../api/types'
 import es, { demoGuide as esGuide } from './es'
 import en, { demoGuide as enGuide } from './en'
 
 export type Lang = 'es' | 'en'
+
+export function ledgerLabels(t: Dict, view?: LedgerView) {
+  return view === 'cashflow'
+    ? { income: t.transfers.inflows, expense: t.transfers.outflows }
+    : { income: t.legendIncome, expense: t.legendExpense }
+}
 
 /** Native names, shown in the language selector. A language is always listed in
  *  its own language — that is what makes the menu usable to someone who cannot
@@ -651,6 +658,40 @@ export interface Dict {
   settingsGroupApp: string
   // ── Nav restructure — Finanzas group ──────────────────────────────────────
   navFinances: string
+  transfers: {
+    view: string
+    spending: string
+    explanation: string
+    inflows: string
+    outflows: string
+    netShare: string
+    byCategory: string
+    byDay: string
+    outflowShare: string
+    noOutflows: string
+    excluded: (count: number) => string
+    review: string
+    pendingError: string
+    rule: string
+    newPairs: (count: number) => string
+    tabs: { pending: string; confirmed: string; rejected: string }
+    badges: { pending: string; confirmed: string; rejected: string }
+    empty: { pending: string; confirmed: string; rejected: string }
+    saved: { pending: string; confirmed: string; rejected: string }
+    effects: { pending: string; confirmed: string; rejected: string }
+    debit: string
+    credit: string
+    timing: (days: number) => string
+    reference: string
+    uncertain: string
+    competing: string
+    all: string
+    confirm: string
+    reject: string
+    undo: string
+    unlock: string
+    changed: string
+  }
   budgets: {
     title: string
     edit: string

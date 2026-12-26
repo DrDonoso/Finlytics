@@ -76,7 +76,7 @@ function Calendar({ data, from, to, globalFilters, currency, onSelectPeriod }: P
     <>
       <div className="heatmap-outer">
         <div className={`spending-calendar ${calendar ? 'calendar-days' : monthly ? 'calendar-months' : 'calendar-weeks'}`}
-          role="group" aria-label={t.heatmapTitle}
+          role="group" aria-label={globalFilters.view === 'cashflow' ? t.transfers.byDay : t.heatmapTitle}
           style={calendar || monthly ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(24px, 1fr))` }}>
           {(calendar || monthly) && Array.from({ length: monthly ? 12 : 7 }, (_, i) => {
             const name = monthly ? month.format(new Date(2024, i, 1)) : weekday.format(new Date(2024, 0, i + 1))
@@ -135,6 +135,7 @@ export default function SpendingHeatmap({ globalFilters, currency, onSelectPerio
   const { t } = useT()
   const { from, to, account_id, category_id, tags, flow, merchant } = globalFilters
   const query = useByDay({
+    view: globalFilters.view,
     from: from || undefined, to: to || undefined, account_id, category_id,
     tags: tags.length ? tags : undefined, flow, merchant,
   })
@@ -143,7 +144,7 @@ export default function SpendingHeatmap({ globalFilters, currency, onSelectPerio
   const end = to || data[data.length - 1]?.day
   return (
     <div className="card heatmap-card">
-      <CardHeader title={t.heatmapTitle} action={onResetPeriod && (
+      <CardHeader title={globalFilters.view === 'cashflow' ? t.transfers.byDay : t.heatmapTitle} action={onResetPeriod && (
         <button type="button" className="card-link" onClick={onResetPeriod}>{t.heatmapZoomOut}</button>
       )} />
       {query.isPending ? <p>{t.loading}</p> : query.error ? (
@@ -151,7 +152,7 @@ export default function SpendingHeatmap({ globalFilters, currency, onSelectPerio
       ) : start && end && data.some(d => d.expense > 0) ? (
         <Calendar key={`${start}:${end}`} data={data} from={start} to={end}
           globalFilters={globalFilters} currency={currency} onSelectPeriod={onSelectPeriod} />
-      ) : <p>{t.heatmapEmpty}</p>}
+      ) : <p>{globalFilters.view === 'cashflow' ? t.transfers.noOutflows : t.heatmapEmpty}</p>}
     </div>
   )
 }

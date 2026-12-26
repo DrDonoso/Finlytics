@@ -32,7 +32,9 @@ export function ledgerSources(call: AssistantToolCall): Source[] | null {
   const allowed = comparison
     ? ['account_id', 'period_a_from', 'period_a_to', 'period_b_from', 'period_b_to']
     : ['account_id', 'from_date', 'to_date', 'tags', ...filtersByTool[call.name]]
-  if (Object.keys(args).some(key => !allowed.includes(key))) return null
+  if (Object.keys(args).some(key => key !== 'view' && !allowed.includes(key))) return null
+  const view = args.view ?? (call.name === 'get_cashflow' || call.name === 'search_transactions' ? 'cashflow' : 'spending')
+  if (view !== 'spending' && view !== 'cashflow') return null
   const params = new URLSearchParams()
   for (const key of ['account_id', 'category_id']) {
     const value = args[key]
@@ -75,7 +77,9 @@ export function ledgerSources(call: AssistantToolCall): Source[] | null {
     if ((from && !isIsoDate(from)) || (to && !isIsoDate(to)) || (from && to && from > to)) return null
     if (from) params.set('from', from)
     if (to) params.set('to', to)
-    const url = params.size ? `/transactions?${params}` : '/transactions'
+    params.set('view', view)
+    params.set('exclude_system', 'true')
+    const url = `/transactions?${params}`
     if (!links.some(link => link.url === url)) links.push({ from, to, url })
   }
   return links

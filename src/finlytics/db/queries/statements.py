@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from finlytics.db.models import Account, ImportRun, Transaction
+from finlytics.db.queries.transfers import lock_ledger
 from finlytics.db.queries.types import StatementMonthRow, StatementOriginalRow
 
 # ── Statements (monthly view) ─────────────────────────────────────────────────
@@ -69,6 +70,7 @@ async def delete_statement_month(
     if account_id is not None:
         stmt = stmt.where(Transaction.account_id == account_id)
     async with session.begin():
+        await lock_ledger(session)
         result = await session.execute(stmt)
         return result.rowcount
 

@@ -84,6 +84,11 @@ def _tx_row(fields):
 # ── Session fixture with auto-incrementing IDs on flush ───────────────────────
 
 
+@pytest.fixture(autouse=True)
+def _mock_transfer_matching(monkeypatch):
+    monkeypatch.setattr("finlytics.api.backup.transfers.propose_import", AsyncMock(return_value=0))
+
+
 def _make_autoincrement_session():
     """Return a mock AsyncSession that assigns sequential IDs to added objects.
 

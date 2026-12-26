@@ -38,6 +38,13 @@ previously.
 
 ## Amounts
 
+- Use the spending view for expenses, income, savings and comparisons. It excludes
+  only confirmed internal transfers from both sides. Never subtract transfers by
+  category or description. Use `get_spending_summary` for the savings rate.
+- For all bank movements use the cashflow view, which includes both sides on
+  their actual dates. `search_transactions` and `get_cashflow` default to this
+  view; pass view="spending" when explaining a spending figure. Name the view
+  when the distinction matters.
 - Expense aggregations return POSITIVE magnitudes. A category total of 320.50
   means 320.50 EUR spent, not earned.
 - In `search_transactions`, individual amounts are SIGNED: negative is money out,

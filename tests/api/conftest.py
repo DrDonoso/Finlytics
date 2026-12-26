@@ -67,12 +67,14 @@ def mock_session(monkeypatch) -> MagicMock:
     session.close = AsyncMock()
     session.add = MagicMock()
     session.scalar = AsyncMock(return_value=0)   # kept for tests that use scalar directly
+    session.scalars = AsyncMock(return_value=[])
 
     # session.begin() must be usable as `async with session.begin():`
     # AsyncMock() supports the async context manager protocol out of the box.
     begin_cm = AsyncMock()
     session.begin = MagicMock(return_value=begin_cm)
     monkeypatch.setattr("finlytics.api.imports.enqueue_import_summary", AsyncMock(return_value=None))
+    monkeypatch.setattr("finlytics.api.imports.propose_import", AsyncMock(return_value=0))
     return session
 
 

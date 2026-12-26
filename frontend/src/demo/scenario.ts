@@ -160,6 +160,7 @@ interface Recurring {
   min: number
   max: number
   previousPrice?: number
+  transfer?: 'confirmed'
   tags?: string[]
   /** Probability the charge appears in a given month (1 = always). */
   frequency?: number
@@ -176,7 +177,7 @@ const RECURRING: readonly Recurring[] = [
   { day: 7, description: 'Suscripción música', merchant: 'Música Onda', category: 'Subscriptions', account: ACCOUNT_CARD, min: -10.99, max: -10.99 },
   { day: 12, description: 'Cuota gimnasio', merchant: 'Gimnasio Impulso', category: 'Subscriptions', account: ACCOUNT_CARD, min: -29, max: -29 },
   { day: 18, description: 'Almacenamiento en la nube', merchant: 'Nube Datos Plus', category: 'Subscriptions', account: ACCOUNT_CARD, min: -2.99, max: -2.99 },
-  { day: 26, description: 'Traspaso a ahorro', merchant: null, category: 'Transfers', account: ACCOUNT_MAIN, min: -300, max: -300 },
+  { day: 26, description: 'Traspaso a ahorro', merchant: null, category: 'Transfers', account: ACCOUNT_MAIN, min: -300, max: -300, transfer: 'confirmed' },
   { day: 27, description: 'Aportación cartera indexada', merchant: 'Indexa Capital', category: 'Investments', account: ACCOUNT_MAIN, min: -250, max: -250 },
   { day: 30, description: 'Comisión de mantenimiento', merchant: null, category: 'Bank Fees', account: ACCOUNT_MAIN, min: -4, max: -4, frequency: 0.35 },
 ]
@@ -192,7 +193,7 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
 
   const push = (
     date: string, amount: number, description: string, category: string,
-    account: string, merchant: string | null, tags: string[] = [],
+    account: string, merchant: string | null, tags: string[] = [], transfer?: 'confirmed',
   ) => {
     rows.push({
       transaction_date: date,
@@ -202,6 +203,7 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
       category,
       account,
       category_confidence: Math.round(rng.float(0.72, 0.99) * 100) / 100,
+      transfer_status: transfer,
       tags,
       merchant,
     })
@@ -223,7 +225,7 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
       push(
         dayInMonth(year, month0, r.day),
         back > 1 && r.previousPrice !== undefined ? -r.previousPrice : amount,
-        r.description, r.category, r.account, r.merchant, r.tags ? [...r.tags] : [],
+        r.description, r.category, r.account, r.merchant, r.tags ? [...r.tags] : [], r.transfer,
       )
     }
 
@@ -271,9 +273,9 @@ function buildTransactions(rng: Rng, today: Date): Transaction[] {
       push(dayInMonth(year, month0, day), -rng.money(58, 190), 'Matrícula curso online', 'Education', ACCOUNT_CARD, 'Academia Idiomas Lingua')
     }
 
-    // The savings transfer and the card settlement land as income on their account.
-    const transferDay = Math.min(26, lastDay)
-    if (transferDay >= 26) push(dayInMonth(year, month0, 26), 300, 'Traspaso desde cuenta nómina', 'Transfers', ACCOUNT_SAVINGS, null)
+    if (lastDay >= 26) {
+      push(dayInMonth(year, month0, 26), 300, 'Traspaso desde cuenta nómina', 'Transfers', ACCOUNT_SAVINGS, null, [], 'confirmed')
+    }
 
     if (rng.chance(0.25) && lastDay >= 28) {
       push(dayInMonth(year, month0, 28), rng.money(90, 260), 'Devolución de impuestos', 'Taxes', ACCOUNT_MAIN, null)

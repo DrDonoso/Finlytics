@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from finlytics.assistant import projections
+from finlytics.contracts import LedgerView
 from finlytics.db import queries
 
 log = logging.getLogger(__name__)
@@ -77,7 +78,13 @@ class Tool:
 
 # ── Shared argument fragments ────────────────────────────────────────────────
 
+_VIEW_PROP = {
+    "type": "string", "enum": ["spending", "cashflow"],
+    "description": "Spending excludes both sides of confirmed internal transfers; cashflow includes them.",
+}
+
 _DATE_RANGE_PROPS = {
+    "view": _VIEW_PROP,
     "from_date": {
         "type": "string",
         "description": "Start of the period, inclusive, as YYYY-MM-DD. Omit for no lower bound.",
@@ -180,9 +187,19 @@ def _truncate(rows: list, ctx: ToolContext) -> tuple[list, bool]:
     return rows[: ctx.max_rows], True
 
 
-def _common_filters(args: dict) -> dict:
+def _view(args: dict, default: LedgerView = "spending") -> LedgerView:
+    choice = args.get("view", default)
+    if choice == "cashflow":
+        return "cashflow"
+    if choice == "spending":
+        return "spending"
+    raise ToolError("view must be 'spending' or 'cashflow'.")
+
+
+def _common_filters(args: dict, default_view: LedgerView = "spending") -> dict:
     """Extract the filter set shared by most aggregation tools."""
     return {
+        "view": _view(args, default_view),
         "from_date": _parse_date(args.get("from_date"), "from_date"),
         "to_date": _parse_date(args.get("to_date"), "to_date"),
         "account_id": _opt_int(args.get("account_id"), "account_id"),
@@ -215,13 +232,18 @@ async def _list_reference_data(args: dict, ctx: ToolContext) -> dict:
 
 
 async def _get_spending_summary(args: dict, ctx: ToolContext) -> dict:
+    filters = _common_filters(args)
     result = await queries.get_overview(
         ctx.session,
-        **_common_filters(args),
+        **filters,
         category_id=_opt_int(args.get("category_id"), "category_id"),
         merchant=_opt_str(args.get("merchant")),
     )
-    return dict(result)
+    income = result["total_income"]
+    return {
+        **result, "view": filters["view"],
+        "savings_rate_pct": result["net"] / income * 100 if income > 0 else None,
+    }
 
 
 async def _get_spending_by_category(args: dict, ctx: ToolContext) -> dict:
@@ -255,12 +277,13 @@ async def _get_spending_by_merchant(args: dict, ctx: ToolContext) -> dict:
 
 
 async def _get_cashflow(args: dict, ctx: ToolContext) -> dict:
+    filters = _common_filters(args, "cashflow")
     result = await queries.get_cashflow(
         ctx.session,
-        **_common_filters(args),
+        **filters,
         category_id=_opt_int(args.get("category_id"), "category_id"),
     )
-    return dict(result)
+    return {**result, "view": filters["view"]}
 
 
 async def _search_transactions(args: dict, ctx: ToolContext) -> dict:
@@ -269,7 +292,8 @@ async def _search_transactions(args: dict, ctx: ToolContext) -> dict:
 
     items, total = await queries.get_transactions(
         ctx.session,
-        **_common_filters(args),
+        **_common_filters(args, "cashflow"),
+        exclude_system=True,
         category_id=_opt_int(args.get("category_id"), "category_id"),
         description=_opt_str(args.get("description")),
         merchant=_opt_str(args.get("merchant")),
@@ -293,6 +317,7 @@ async def _search_transactions(args: dict, ctx: ToolContext) -> dict:
             "category": it["category"],
             "account": it["account"],
             "tags": it["tags"],
+            **({"internal_transfer": True} if it.get("transfer_status") == "confirmed" else {}),
         }
         for it in items
         # Opening-balance rows are synthetic; quoting one back as a real
@@ -314,12 +339,13 @@ async def _compare_periods(args: dict, ctx: ToolContext) -> dict:
         )
 
     account_id = _opt_int(args.get("account_id"), "account_id")
+    view = _view(args)
 
     rows_a = await queries.get_by_category(
-        ctx.session, from_date=a_from, to_date=a_to, account_id=account_id
+        ctx.session, from_date=a_from, to_date=a_to, account_id=account_id, view=view,
     )
     rows_b = await queries.get_by_category(
-        ctx.session, from_date=b_from, to_date=b_to, account_id=account_id
+        ctx.session, from_date=b_from, to_date=b_to, account_id=account_id, view=view,
     )
 
     by_a = {r["category"]: float(r["amount"]) for r in rows_a}
@@ -424,7 +450,7 @@ _REGISTRY: list[Tool] = [
         "get_spending_summary",
         "Calculating totals",
         "Headline totals for a period: total expense, total income, net, "
-        "transaction count and the single largest spending category.",
+        "savings rate, transaction count and the largest spending category. Defaults to spending.",
         {**_DATE_RANGE_PROPS, **_SCOPE_PROPS,
          "flow": {"type": "string", "enum": ["expense", "income"]},
          "merchant": {"type": "string", "description": "Restrict to one merchant name."}},
@@ -461,8 +487,8 @@ _REGISTRY: list[Tool] = [
     _tool(
         "get_cashflow",
         "Analysing cash flow",
-        "Income and expense totals per category side by side, for cash-flow and "
-        "savings-rate questions.",
+        "Bank inflows and outflows per category. Includes confirmed transfers by default. "
+        "For savings rates use get_spending_summary instead.",
         {**_DATE_RANGE_PROPS, **_SCOPE_PROPS},
         _get_cashflow,
     ),
@@ -491,7 +517,7 @@ _REGISTRY: list[Tool] = [
          "period_a_to": {"type": "string", "description": "Baseline period end, YYYY-MM-DD."},
          "period_b_from": {"type": "string", "description": "Comparison period start, YYYY-MM-DD."},
          "period_b_to": {"type": "string", "description": "Comparison period end, YYYY-MM-DD."},
-         "account_id": _SCOPE_PROPS["account_id"]},
+         "account_id": _SCOPE_PROPS["account_id"], "view": _VIEW_PROP},
         _compare_periods,
         required=["period_a_from", "period_a_to", "period_b_from", "period_b_to"],
     ),

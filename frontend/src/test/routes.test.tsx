@@ -62,6 +62,7 @@ vi.mock('../api/client', () => {
     getTags: empty([]),
     getRules: empty([]),
     getTransactions: empty({ items: [], total: 0, limit: 50, offset: 0 }),
+    getTransfers: empty({ items: [], total: 0 }),
     getBudgets: empty({ month: '2026-12', groups: [], alerts_enabled: false }),
     getRecurringPayments: empty({ today: '2026-12-23', month: '2026-12-01', series: [], totals: [] }),
     getRecurringSuggestions: empty([]),

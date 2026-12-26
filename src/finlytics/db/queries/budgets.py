@@ -59,7 +59,8 @@ async def spending(
         _category_expenses()
         .add_columns(currency.label("currency"), year.label("year"), number.label("month"))
         .group_by(currency, year, number)
-        .where(or_(*(day.between(start, month_end(start)) for start in months)))
+        .where(or_(*(day.between(start, month_end(start)) for start in months))),
+        view="spending",
     )
     return {
         (row.currency, date(int(row.year), int(row.month), 1), row.category_id): row.amount

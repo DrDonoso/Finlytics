@@ -153,6 +153,7 @@ export interface BackupDocument {
   rules?: BackupRuleIn[]
   tags?: BackupTagIn[]
   transactions?: BackupTransactionIn[]
+  transfer_decisions?: BackupTransferIn[]
 }
 
 export interface BackupEsppLotIn {
@@ -231,6 +232,12 @@ export interface BackupTransactionIn {
   merchant?: string | null
   tags?: string[]
   transaction_date: string
+}
+
+export interface BackupTransferIn {
+  credit_index: number
+  debit_index: number
+  status: 'confirmed' | 'rejected'
 }
 
 export interface BalancePointOut {
@@ -635,6 +642,7 @@ export interface ImportResult {
   num_inserted: number
   num_parsed: number
   summary_job_id: number | null
+  transfer_proposals: number
 }
 
 export interface ImportSummary {
@@ -914,6 +922,7 @@ export interface NotificationPreferenceOut {
 
 export interface OverviewOut {
   currency: string
+  excluded_transfers: number
   net: number
   num_transactions: number
   top_category: TopCategory | null
@@ -1400,6 +1409,7 @@ export interface TransactionOut {
   merchant: string | null
   tags: string[]
   transaction_date: string
+  transfer_status: 'pending' | 'confirmed' | 'rejected' | null
 }
 
 export interface TransactionPage {
@@ -1415,6 +1425,40 @@ export interface TransactionUpdate {
   description?: string | null
   merchant?: string | null
   tags?: string[] | null
+}
+
+export interface TransferDecision {
+  expected_status: 'pending' | 'confirmed' | 'rejected'
+  status: 'pending' | 'confirmed' | 'rejected'
+}
+
+export interface TransferLeg {
+  account: string
+  amount: number
+  currency: string
+  description: string
+  transaction_date: string
+  transaction_id: number
+}
+
+export interface TransferOut {
+  account_reference: boolean
+  competing: boolean
+  credit: TransferLeg
+  days_apart: number
+  debit: TransferLeg
+  id: number
+  status: 'pending' | 'confirmed' | 'rejected'
+}
+
+export interface TransferPage {
+  items: TransferOut[]
+  total: number
+}
+
+export interface TransferSaved {
+  id: number
+  status: 'pending' | 'confirmed' | 'rejected'
 }
 
 export interface UnreadCountOut {

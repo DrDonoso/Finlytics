@@ -1,14 +1,25 @@
 import { NavLink, useLocation } from 'react-router'
-import type { GlobalFilters, TransactionsViewFilters } from '../api/types'
+import type { GlobalFilters, SummaryParams, TransactionsViewFilters, TransferStatus } from '../api/types'
 import { IS_DEMO } from '../demo/config'
 import { useIsCompactNav } from '../hooks/useMediaQuery'
 import { serializeFilters } from '../hooks/useUrlFilters'
 import { useT } from '../i18n'
 
+export function transferLink(status: TransferStatus, transactionId?: number, scope?: SummaryParams) {
+  const params = serializeFilters({
+    from: scope?.day ?? scope?.from ?? '', to: scope?.day ?? scope?.to ?? '',
+    account_id: scope?.account_id, category_id: scope?.category_id, flow: scope?.flow,
+    tags: scope?.tags ?? [], merchant: scope?.merchant,
+  }, { from: '', to: '' })
+  params.set('transfers', status)
+  if (transactionId != null) params.set('transfer_tx', String(transactionId))
+  return `/transactions?${params}`
+}
+
 export function financeLink(path: '/transactions' | '/finances' | '/analytics', filters: TransactionsViewFilters) {
   const { from, to, day, account_id, category_id, flow, tags, merchant } = filters
   const params = serializeFilters({
-    from: day || from, to: day || to, account_id, category_id, tags, flow,
+    from: day || from, to: day || to, account_id, category_id, tags, flow, view: filters.view,
     currency: path === '/transactions' ? filters.currency : undefined,
     exclude_system: path === '/transactions' ? filters.exclude_system : undefined,
     merchant: path === '/analytics' ? undefined : merchant,

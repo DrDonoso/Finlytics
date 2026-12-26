@@ -21,11 +21,12 @@ interface Props {
   error: string | null
   retry: () => void
   merchants?: boolean
+  cashflow?: boolean
   periodExpense?: number
   currency?: string
 }
 
-export default function SpendingRanking({ title, rows, loading, error, retry, merchants, periodExpense, currency }: Props) {
+export default function SpendingRanking({ title, rows, loading, error, retry, merchants, cashflow, periodExpense, currency }: Props) {
   const { t, formatPercent } = useT()
   const [expanded, setExpanded] = useState(false)
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
@@ -44,11 +45,11 @@ export default function SpendingRanking({ title, rows, loading, error, retry, me
       )} />
       {error ? <QueryFailure message={error} retry={retry} /> : loading ? (
         <div className="state-box"><IconLoading size={18} />{t.loading}</div>
-      ) : rows.length === 0 ? <p>{merchants ? t.topMerchantsEmpty : t.noDataPeriod}</p> : (
+      ) : rows.length === 0 ? <p>{merchants ? t.topMerchantsEmpty : cashflow ? t.transfers.noOutflows : t.heatmapEmpty}</p> : (
         <>
           <div className="rank-head">
             <span>{merchants ? t.colMerchant : t.tableColCategory}</span>
-            <span>{merchants ? t.merchantShare(rows.length) : t.expenseShare}</span>
+            <span>{merchants ? t.merchantShare(rows.length) : cashflow ? t.transfers.outflowShare : t.expenseShare}</span>
             <span>{t.tableColAmount}</span>
           </div>
           <ol>
@@ -68,7 +69,7 @@ export default function SpendingRanking({ title, rows, loading, error, retry, me
             })}
           </ol>
           <div className="rank-total">
-            <span>{merchants ? t.topMerchantsTitle : t.chartByCategory} · {rows.length}</span>
+            <span>{title} · {rows.length}</span>
             <Money value={total} currency={currency} />
           </div>
           {(coverage || merchants || expanded || rows.some(row => row.selected)) && (

@@ -86,7 +86,7 @@ it('never shows a stale allowance and keeps historical months independent', asyn
   expect(screen.queryByText(en.budgets.left)).toBeNull()
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.getByRole('link', { name: /Groceries/ })).toHaveAttribute(
-    'href', '/transactions?from=2026-12-01&to=2026-12-31&category_id=1&currency=EUR&exclude_system=true&flow=expense',
+    'href', '/transactions?from=2026-12-01&to=2026-12-31&category_id=1&currency=EUR&exclude_system=true&flow=expense&view=spending',
   )
   await user.click(screen.getByRole('button', { name: en.monthPickerTriggerLabel('December 2026') }))
   await user.click(screen.getByRole('gridcell', { name: 'November 2026' }))

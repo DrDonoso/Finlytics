@@ -2,11 +2,12 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
-import type { AccountSummary } from '../api/types'
-import { useT } from '../i18n'
+import type { AccountSummary, LedgerView } from '../api/types'
+import { ledgerLabels, useT } from '../i18n'
 import { IconAlert, IconLoading, IconBank } from './icons'
 
 interface Props {
+  view?: LedgerView
   data: AccountSummary[]
   showContext: boolean
   loading: boolean
@@ -15,8 +16,9 @@ interface Props {
   onFlowClick: (flow: 'expense' | 'income' | undefined) => void
 }
 
-export default function SpendingByAccount({ data, loading, error, selectedFlow, onFlowClick, showContext }: Props) {
+export default function SpendingByAccount({ data, view, loading, error, selectedFlow, onFlowClick, showContext }: Props) {
   const { t, formatCurrency, formatCompactCurrency } = useT()
+  const labels = ledgerLabels(t, view)
 
   function handleBarClick(flow: 'expense' | 'income') {
     onFlowClick(selectedFlow === flow ? undefined : flow)
@@ -79,7 +81,7 @@ export default function SpendingByAccount({ data, loading, error, selectedFlow, 
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Bar
               dataKey="expense"
-              name={t.legendExpense}
+              name={labels.expense}
               fill="var(--expense-fill)"
               radius={[0, 4, 4, 0]}
               maxBarSize={32}
@@ -89,7 +91,7 @@ export default function SpendingByAccount({ data, loading, error, selectedFlow, 
             />
             <Bar
               dataKey="income"
-              name={t.legendIncome}
+              name={labels.income}
               fill="var(--income-fill)"
               radius={[0, 4, 4, 0]}
               maxBarSize={32}

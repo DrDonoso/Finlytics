@@ -8,10 +8,12 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from finlytics.contracts import LedgerView
 from finlytics.db.models import Account, Category, Transaction
 from finlytics.db.queries._filters import (
     _apply_filters,
     _expense_expr,
+    _in_view,
     _income_expr,
 )
 from finlytics.db.queries.types import (
@@ -61,6 +63,7 @@ def compare_category_spending(
 async def get_overview(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -76,9 +79,10 @@ async def get_overview(
 ) -> OverviewSummary:
     stmt = _apply_filters(
         select(
-            _expense_expr().label("total_expense"),
-            _income_expr().label("total_income"),
-            func.count(Transaction.id).label("num_transactions"),
+            _expense_expr(view).label("total_expense"),
+            _income_expr(view).label("total_income"),
+            func.count(Transaction.id).filter(_in_view(view)).label("num_transactions"),
+            func.count(Transaction.id).label("ledger_count"),
         ).select_from(Transaction),
         from_date=from_date,
         to_date=to_date,
@@ -109,6 +113,7 @@ async def get_overview(
         .group_by(Category.name)
         .order_by(func.sum(-Transaction.amount).desc())
         .limit(1),
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -132,6 +137,7 @@ async def get_overview(
         "total_income": total_income,
         "net": total_income - total_expense,
         "num_transactions": row.num_transactions,
+        "excluded_transfers": row.ledger_count - row.num_transactions,
         "top_category": (
             {"name": top_row.name, "amount": float(top_row.amount)}
             if top_row else None
@@ -158,6 +164,7 @@ def _category_expenses():
 async def get_by_category(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -169,6 +176,7 @@ async def get_by_category(
     """Expenses by category, sorted descending by magnitude."""
     stmt = _apply_filters(
         _category_expenses().order_by(func.sum(-Transaction.amount).desc()),
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -187,6 +195,7 @@ async def get_by_category(
 async def get_by_merchant(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -208,6 +217,7 @@ async def get_by_merchant(
         .where(func.trim(Transaction.merchant) != "")
         .group_by(Transaction.merchant)
         .order_by(func.sum(-Transaction.amount).desc()),
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -226,6 +236,7 @@ async def get_by_merchant(
 async def get_by_month(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -235,11 +246,12 @@ async def get_by_month(
 ) -> list[MonthSummaryRow]:
     """Expense / income / net grouped by calendar month (chronological)."""
     month_expr = func.to_char(Transaction.transaction_date, "YYYY-MM")
+    # Apply the view inside the sums: a period with only transfers is observed, not missing.
     stmt = _apply_filters(
         select(
             month_expr.label("month"),
-            _expense_expr().label("expense"),
-            _income_expr().label("income"),
+            _expense_expr(view).label("expense"),
+            _income_expr(view).label("income"),
         )
         .select_from(Transaction)
         .group_by(month_expr)
@@ -266,6 +278,7 @@ async def get_by_month(
 async def get_by_day(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -279,8 +292,8 @@ async def get_by_day(
     stmt = _apply_filters(
         select(
             day_expr.label("day"),
-            _expense_expr().label("expense"),
-            _income_expr().label("income"),
+            _expense_expr(view).label("expense"),
+            _income_expr(view).label("income"),
         )
         .select_from(Transaction)
         .group_by(day_expr)
@@ -308,6 +321,7 @@ async def get_by_day(
 async def get_by_account(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     category_id: int | None = None,
@@ -319,8 +333,8 @@ async def get_by_account(
         select(
             Account.name.label("account"),
             Account.currency.label("currency"),
-            _expense_expr().label("expense"),
-            _income_expr().label("income"),
+            _expense_expr(view).label("expense"),
+            _income_expr(view).label("income"),
         )
         .select_from(Transaction)
         .join(Account, Transaction.account_id == Account.id)
@@ -349,6 +363,7 @@ async def get_by_account(
 async def get_cashflow(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -374,6 +389,7 @@ async def get_cashflow(
         .where(Transaction.amount > 0)
         .group_by(category_expr)
         .order_by(func.sum(Transaction.amount).desc()),
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -392,6 +408,7 @@ async def get_cashflow(
         .where(Transaction.amount < 0)
         .group_by(category_expr)
         .order_by(func.sum(-Transaction.amount).desc()),
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,

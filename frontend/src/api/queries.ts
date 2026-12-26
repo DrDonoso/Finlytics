@@ -63,6 +63,7 @@ import {
   getStatementReminder,
   getTags,
   getTransactions,
+  getTransfers,
   getUnreadCount,
   previewRule,
 } from './client'
@@ -122,6 +123,7 @@ import type {
   TransactionPage,
   TransactionsParams,
   TransactionsViewFilters,
+  TransferParams,
 } from './types'
 
 /**
@@ -165,6 +167,7 @@ export const queryKeys = {
   fidelityLots: ['investments', 'fidelity', 'lots'] as const,
   transactionsAll: ['transactions'] as const,
   transactions: (params: TransactionsParams) => ['transactions', params] as const,
+  transfers: (params: TransferParams) => ['summary', 'transfers', params] as const,
   // Ledger edits, rule applications and statement deletions invalidate ['summary'].
   budgets: ['summary', 'budgets'] as const,
   budgetMonth: (month: string) => ['summary', 'budgets', month] as const,
@@ -319,10 +322,18 @@ export function useOverviewMonths(): UseQueryResult<SummaryMonths> {
 
 // ── Transactions ─────────────────────────────────────────────────────────────
 
+export function useTransfers(params: TransferParams, options?: QueryOptions) {
+  return useQuery({
+    queryKey: queryKeys.transfers(params),
+    queryFn: () => getTransfers(params),
+    enabled: options?.enabled,
+  })
+}
+
 export function firstLedgerPage(filters: TransactionsViewFilters) {
-  const { from, to, account_id, category_id, currency, exclude_system, tags, flow, merchant, day } = filters
+  const { from, to, account_id, category_id, currency, exclude_system, tags, flow, merchant, day, view } = filters
   return {
-    from, to, account_id, category_id, currency, exclude_system, tags: tags.length ? tags : undefined, flow, merchant, day,
+    from, to, account_id, category_id, currency, exclude_system, tags: tags.length ? tags : undefined, flow, merchant, day, view,
     sort: 'date', order: 'desc', limit: 10, offset: 0,
   } satisfies TransactionsParams
 }
@@ -332,7 +343,10 @@ export function useTransactions(params: TransactionsParams): UseQueryResult<Tran
     queryKey: queryKeys.transactions(params),
     queryFn: () => getTransactions(params),
     // Paging keeps the current rows on screen instead of flashing a skeleton.
-    placeholderData: keepPreviousData,
+    placeholderData: (data, query) => {
+      const previous = query?.queryKey[1]
+      return previous?.view === params.view ? keepPreviousData(data) : undefined
+    },
   })
 }
 

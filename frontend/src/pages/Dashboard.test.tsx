@@ -323,8 +323,8 @@ describe('Savings-rate change indicator', () => {
       const ranges = getOverview.mock.calls
         .map(c => c[0])
         .filter(Boolean) as { from: string; to: string }[]
-      expect(ranges).toContainEqual({ from: '2026-06-01', to: '2026-06-30' })
-      expect(ranges).toContainEqual({ from: '2026-05-01', to: '2026-05-31' })
+      expect(ranges).toContainEqual({ from: '2026-06-01', to: '2026-06-30', view: 'spending' })
+      expect(ranges).toContainEqual({ from: '2026-05-01', to: '2026-05-31', view: 'spending' })
     })
   })
 })

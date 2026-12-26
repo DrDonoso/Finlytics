@@ -49,6 +49,7 @@ from finlytics.config import settings
 from finlytics.contracts import ExtractedTransaction
 from finlytics.db.models import Account, ImportRun, Tag, Transaction, User
 from finlytics.db.queries.import_summaries import enqueue_import_summary
+from finlytics.db.queries.transfers import propose_import
 from finlytics.db.repository import (
     compute_dedup_hash,
     create_opening_balance_tx,
@@ -179,6 +180,13 @@ async def _persist_import_run(
     session.add(import_run)
     await session.flush()  # materialise import_run.id
 
+    num_inserted, num_duplicates = await upsert_transactions(
+        session, import_run, transactions, tag_colors=tag_colors
+    )
+    import_run.num_inserted = num_inserted
+    import_run.num_duplicates = num_duplicates
+    proposals = await propose_import(session, import_run.id) if num_inserted else 0
+
     # Save the original PDF to disk when provided.
     if source_pdf is not None and period is not None:
         filename = _source_pdf_name(account_name, period, source_pdf)
@@ -190,12 +198,6 @@ async def _persist_import_run(
         except OSError as exc:
             log.warning("PDF save failed (import continues without source_path): %s", exc)
 
-    num_inserted, num_duplicates = await upsert_transactions(
-        session, import_run, transactions, tag_colors=tag_colors
-    )
-    import_run.num_inserted = num_inserted
-    import_run.num_duplicates = num_duplicates
-
     log.info(
         "Import complete: run_id=%d parsed=%d inserted=%d dupes=%d",
         import_run.id, len(transactions), num_inserted, num_duplicates,
@@ -205,6 +207,7 @@ async def _persist_import_run(
         num_parsed=len(transactions),
         num_inserted=num_inserted,
         num_duplicates=num_duplicates,
+        transfer_proposals=proposals,
     )
 
 

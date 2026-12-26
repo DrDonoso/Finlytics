@@ -46,6 +46,8 @@ function resolveBody(notif: NotificationOut, t: Dict, lang: Lang): ReactNode {
       return t.notifBodyModelo720Below
     case 'notif.renewal':
       return t.bills.renewalDue(String(a.name ?? ''), formatDate(String(a.due ?? ''), lang))
+    case 'notif.pending_transfers':
+      return typeof a.count === 'number' ? t.transfers.newPairs(a.count) : null
     case 'notif.budget':
       return typeof a.category === 'string'
         ? categoryLabel(a.category, lang, typeof a.name_es === 'string' ? { [a.category]: a.name_es } : undefined)
@@ -79,6 +81,8 @@ function resolveTitle(notif: NotificationOut, t: Dict): string {
       return t.notifTitleModelo720Below({ year: a.year ?? '' })
     case 'notif.renewal':
       return t.bills.renewal
+    case 'notif.pending_transfers':
+      return t.notifTypes.transfers.label
     case 'notif.price_increase':
       return t.bills.priceIncrease
     case 'notif.budget_80':

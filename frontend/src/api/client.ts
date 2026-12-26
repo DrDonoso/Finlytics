@@ -4,6 +4,7 @@ import type {
   PreviewResponse, ConfirmRequest,
   TransactionsParams, SummaryParams, MonthSummaryParams,
   Transaction, TransactionPatch, CashflowSummary, CategoryPatch,
+  TransferDecision, TransferPage, TransferParams, TransferStatus,
   AuthStatus, AuthUser, BackupDocument, BackupExportSelection, BackupImportSummary,
   Rule, RuleInput, RulePatch,
   StatementMonth, StatementReminder, MerchantSummary, StatementOriginal, InvestmentPlugin,
@@ -167,6 +168,18 @@ export async function getCategories(): Promise<Category[]> {
 export async function getTags(): Promise<Tag[]> {
   if (USE_MOCK) return mockGetTags()
   return apiFetch<Tag[]>(buildUrl('/api/tags'))
+}
+
+export function getTransfers(params: TransferParams): Promise<TransferPage> {
+  return apiFetch<TransferPage>(buildUrl('/api/transfers', params))
+}
+
+export function reviewTransfer(id: number, decision: TransferDecision) {
+  return apiFetch<{ id: number; status: TransferStatus }>(`/api/transfers/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(decision),
+  })
 }
 
 export async function getTransactions(params?: TransactionsParams): Promise<TransactionPage> {

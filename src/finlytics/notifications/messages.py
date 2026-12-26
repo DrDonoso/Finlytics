@@ -50,6 +50,9 @@ def render_notification_text(notification: Notification) -> str:
     if key == "notif.budget_100":
         return "⚠️ Has alcanzado el 100 % de un presupuesto. Revisa el gasto del mes en Finlytics."
 
+    if key == "notif.pending_transfers":
+        return "🔔 Traspasos por revisar. Comprueba las coincidencias entre tus cuentas en Finlytics."
+
     if key == "notif.modelo720_exceeds":
         year = args.get("year", "—")
         return (

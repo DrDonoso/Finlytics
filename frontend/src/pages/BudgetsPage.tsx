@@ -75,6 +75,7 @@ function CurrencyBudget({ group, month, categories, onEdit }: {
           const name = category?.label ?? `${t.filterCategory} ${row.category_id}`
           const href = financeLink('/transactions', {
             ...monthRange(month), category_id: row.category_id, tags: [], flow: 'expense', currency, exclude_system: true,
+            view: 'spending',
           })
           return (
             <li key={row.category_id} className="budget-row" data-state={row.status}>

@@ -25,7 +25,7 @@ describe('the demo answers in the UI language', () => {
     localStorage.setItem(LS_KEY, 'es')
     const answer = answerFor('cuanto gaste el mes pasado')
     expect(answer.text).toContain('El mes pasado gastaste')
-    expect(answer.text).toContain(formatCurrency(overview(defaultRange()).total_expense, 'es'))
+    expect(answer.text).toContain(formatCurrency(overview({ ...defaultRange(), view: 'spending' }).total_expense, 'es'))
     expect(answer.text).toContain('Vivienda')
     expect(answer.text).not.toContain('Housing')
   })

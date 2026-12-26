@@ -16,6 +16,7 @@ JSON schema v2
                       "detail","merchant","category","account",
                       "category_confidence","balance_after","is_system",
                       "duplicate_key","tags":[...]} ],
+  "transfer_decisions": [ {"debit_index","credit_index","status"} ],
   "rules":        [ ... ],
   "investments":  {
     "connections": [ {"plugin_id","status","account_label_masked","token_enc",
@@ -66,9 +67,11 @@ from finlytics.db.models import (
     Rule,
     Tag,
     Transaction,
+    TransferPair,
     User,
     transaction_tags,
 )
+from finlytics.db.queries import transfers
 from finlytics.db.repository import compute_dedup_hash, get_or_create_tag
 from finlytics.investments.fidelity import _compute_dedup_hash as fidelity_dedup_hash
 
@@ -218,6 +221,19 @@ async def export_backup(
             }
             for row in tx_rows
         ]
+        # Indices travel with this document; database ids change on restore.
+        positions = {ident: index for index, ident in enumerate(tx_ids)}
+        decisions = [
+            {"debit_index": positions[pair.debit_id], "credit_index": positions[pair.credit_id],
+             "status": pair.status}
+            for pair in await session.scalars(
+                select(TransferPair).where(TransferPair.status != "pending")
+                .order_by(TransferPair.debit_id, TransferPair.credit_id)
+            )
+            if pair.debit_id in positions and pair.credit_id in positions
+        ]
+        if decisions:
+            payload["transfer_decisions"] = decisions
 
     if include["rules"]:
         payload["rules"] = [
@@ -448,7 +464,11 @@ async def import_backup(
         transactions_inserted = 0
         transactions_duplicates = 0
 
-        for tx in body.transactions:
+        referenced = {
+            index for pair in body.transfer_decisions for index in (pair.debit_index, pair.credit_index)
+        }
+        restored: dict[int, int] = {}
+        for index, tx in enumerate(body.transactions):
             acc_id = account_id_map.get(tx.account)
             if acc_id is None:
                 # Transaction references an account absent from the backup.
@@ -515,6 +535,38 @@ async def import_backup(
                     )
             else:
                 transactions_duplicates += 1
+
+            if index in referenced:
+                ident = inserted_id if inserted_id is not None else await session.scalar(
+                    select(Transaction.id).where(
+                        Transaction.dedup_hash == dedup_hash, Transaction.account_id == acc_id,
+                        Transaction.transaction_date == tx.transaction_date,
+                        Transaction.amount == Decimal(str(tx.amount)), Transaction.currency == tx.currency,
+                    )
+                )
+                if ident is not None:
+                    restored[index] = ident
+
+        if transactions_inserted and import_run is not None:
+            await transfers.propose_import(session, import_run.id)
+        elif body.transfer_decisions:
+            await transfers.lock_ledger(session)
+        if referenced != restored.keys():
+            raise HTTPException(422, "Invalid transfer reference in backup.")
+        for decision in body.transfer_decisions:
+            pair = await session.scalar(select(TransferPair).where(
+                TransferPair.debit_id == restored[decision.debit_index],
+                TransferPair.credit_id == restored[decision.credit_index],
+            ))
+            if pair is None:
+                raise HTTPException(422, "Ineligible transfer pair in backup.")
+            if pair.status == decision.status:
+                continue
+            if pair.status != "pending" or (
+                decision.status == "confirmed" and not await transfers.available(session, pair)
+            ):
+                raise HTTPException(409, "Transfer conflicts with an existing decision.")
+            pair.status = decision.status
 
         # ── Rules ────────────────────────────────────────────────────────────
         for rule_in in body.rules:

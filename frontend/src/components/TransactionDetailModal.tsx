@@ -1,10 +1,12 @@
 import { useState, useId } from 'react'
+import { Link } from 'react-router'
 import type { Category, Tag, Transaction } from '../api/types'
 import { updateTransaction } from '../api/client'
 import Modal from './Modal'
 import { useT, categoryLabel, formatDate } from '../i18n'
 import { parseAmount } from '../utils/parseNumber'
 import CategoryBadge from './CategoryBadge'
+import { transferLink } from './FinanceNav'
 import CategorySelect from './CategorySelect'
 import TagEditor from './TagEditor'
 import { IconClose } from './icons'
@@ -58,6 +60,7 @@ export default function TransactionDetailModal({
   })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const linked = tx.transfer_status === 'confirmed'
 
   async function handleSave() {
     const parsed = parseAmount(editData.absAmount)
@@ -101,6 +104,14 @@ export default function TransactionDetailModal({
           <p>{tx.description}</p>
           {tx.detail && <p>{tx.detail}</p>}
           <p>{formatDate(tx.transaction_date, lang)} · {tx.account}</p>
+          {tx.transfer_status && (
+            <div>
+              <p>{t.transfers.effects[tx.transfer_status]}</p>
+              <Link className="card-link" to={transferLink(tx.transfer_status, tx.id)} onClick={onClose}>
+                {t.transfers.badges[tx.transfer_status]} · {t.transfers.review}
+              </Link>
+            </div>
+          )}
           <CategoryBadge label={categoryLabel(tx.category, lang, dynamicEs)} color={catColor} />
           {tx.tags.length > 0 && <p>{tx.tags.join(' · ')}</p>}
         </div>
@@ -192,7 +203,7 @@ export default function TransactionDetailModal({
                 className="cell-sign"
                 aria-label={t.txDetailSignLabel}
                 value={editData.sign}
-                disabled={saving}
+                disabled={saving || linked}
                 onChange={e =>
                   setEditData(d => ({ ...d, sign: e.target.value as '-' | '+' }))
                 }
@@ -207,13 +218,15 @@ export default function TransactionDetailModal({
                 className="td-edit-input"
                 style={{ color: amountColor, flex: 1 }}
                 value={editData.absAmount}
-                disabled={saving}
+                disabled={saving || linked}
                 onChange={e =>
                   setEditData(d => ({ ...d, absAmount: e.target.value }))
                 }
               />
             </div>
           </div>
+
+          {linked && <p className="form-hint">{t.transfers.unlock}</p>}
 
           {/* ── Editable: tags ───────────────────────────────────── */}
           <div className="tx-detail-field tx-detail-field--editable">

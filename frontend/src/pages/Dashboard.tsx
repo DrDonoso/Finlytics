@@ -60,22 +60,23 @@ export default function Dashboard({ importAction }: { importAction?: ReactNode }
   const today = useToday()
   const { notifications } = useNotifications()
   const accounts = useAccounts()
-  const overview = useOverview()
+  const overview = useOverview({ view: 'spending' })
   const investments = useCombinedOverview()
   const balances = useByAccount()
+  const spending = useByAccount({ view: 'spending' })
   const months = useOverviewMonths()
   const reminder = useStatementReminder()
   const mortgage = useMortgageNetWorth()
   const history = months.data?.months ?? []
   const period = closedPeriod(history, today)
   const latest = period.to.slice(0, 7)
-  const currentRange = monthRange(latest)
+  const currentRange = { ...monthRange(latest), view: 'spending' as const }
   const previousRange = previousCalendarMonth(currentRange.from)
   const prior = previousRange?.from.slice(0, 7)
   const hasMonth = history.includes(latest)
   const hasPrior = !!prior && history.includes(prior)
   const current = useOverview(currentRange, { enabled: hasMonth })
-  const trend = useByMonth(period, { enabled: hasMonth })
+  const trend = useByMonth({ ...period, view: 'spending' }, { enabled: hasMonth })
   const count = history.length
   const average = overview.data && count ? overview.data.net / count : null
   const rate = overview.data ? savingsRate(overview.data) : null
@@ -163,10 +164,11 @@ export default function Dashboard({ importAction }: { importAction?: ReactNode }
           <CardHeader title={t.dashboardAccountsTitle} action={
             <Link className="card-link" to="/transactions">{t.btnViewTransactions} <IconArrowRight size={15} /></Link>
           } />
-          {accounts.isPending || balances.isPending ? (
+          {accounts.isPending || balances.isPending || spending.isPending ? (
             <div className="state-box"><IconLoading size={18} />{t.loading}</div>
-          ) : accounts.error || balances.error ? (
-            <QueryFailure message={errorMessage(accounts.error ?? balances.error, t)} retry={accounts.error ? accounts.refetch : balances.refetch} />
+          ) : accounts.error || balances.error || spending.error ? (
+            <QueryFailure message={errorMessage(accounts.error ?? balances.error ?? spending.error, t)}
+              retry={accounts.error ? accounts.refetch : balances.error ? balances.refetch : spending.refetch} />
           ) : balances.data.length ? (
             <table className="dashboard-accounts-table">
               <thead><tr>
@@ -177,6 +179,7 @@ export default function Dashboard({ importAction }: { importAction?: ReactNode }
               <tbody>
                 {balances.data.map(row => {
                   const account = accountNames.get(row.account)
+                  const expense = spending.data.find(item => item.account === row.account)?.expense
                   const Icon = account?.type === 'savings' ? IconPiggy : account?.type === 'credit' || account?.type === 'card' ? IconCard : IconBank
                   return (
                     <tr key={account?.id ?? row.account}>
@@ -184,7 +187,7 @@ export default function Dashboard({ importAction }: { importAction?: ReactNode }
                         <div className="account-identity">
                           <span className="account-symbol"><Icon size={18} /></span>
                           <div>
-                            {account ? <Link to={`/finances?account_id=${account.id}`}>{row.account}</Link> : row.account}
+                            {account ? <Link to={`/finances?account_id=${account.id}&view=cashflow`}>{row.account}</Link> : row.account}
                             {account?.account_number_masked && <small>{account.account_number_masked}</small>}
                           </div>
                           {account && pendingMonth && pending?.missing_account_ids.includes(account.id) && (
@@ -194,7 +197,7 @@ export default function Dashboard({ importAction }: { importAction?: ReactNode }
                       </td>
                       <td className="account-average">
                         <span aria-hidden="true">{t.dashboardAccountsAvgMonthlyExpense}</span>
-                        <Money value={count && !months.error ? row.expense / count : null} currency={row.currency} />
+                        <Money value={count && !months.error && expense != null ? expense / count : null} currency={row.currency} />
                       </td>
                       <td className="account-net"><Money value={row.net} currency={row.currency} className={row.net < 0 ? 'expense' : ''} /></td>
                     </tr>

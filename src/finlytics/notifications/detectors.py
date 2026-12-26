@@ -24,7 +24,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from finlytics import budgets
+from finlytics.db.models import Notification
 from finlytics.db.queries import budgets as budget_queries
+from finlytics.db.queries import transfers
 from finlytics.recurring.service import snapshots
 
 log = logging.getLogger(__name__)
@@ -356,6 +358,35 @@ class BudgetDetector:
         return alerts
 
 
+class TransferDetector:
+    id = "transfers"
+    is_condition = True
+
+    async def evaluate(
+        self, db: AsyncSession, user_id: int, *, today: date,
+    ) -> list[DetectedNotification]:
+        await transfers.lock_ledger(db)
+        count, newest = await transfers.pending_summary(db)
+        if newest is None:
+            return []
+
+        # Removing the newest match must update the count, not announce older
+        # pairs again. Only a newly proposed pair advances the alert identity.
+        previous = await db.scalar(
+            select(Notification.dedup_key)
+            .where(Notification.user_id == user_id, Notification.source == self.id)
+            .order_by(Notification.id.desc()).limit(1)
+        )
+        if previous:
+            newest = max(newest, int(previous.rsplit(":", 1)[-1]))
+        return [DetectedNotification(
+            source=self.id, type="pending_transfers", severity="info",
+            dedup_key=f"transfers:pending:{newest}",
+            title_key="notif.pending_transfers", body_key="notif.pending_transfers",
+            body_args={"count": count}, action_link="/transactions?transfers=pending",
+        )]
+
+
 # ── Registry ──────────────────────────────────────────────────────────────────
 
 REGISTRY: list[Detector] = [
@@ -365,6 +396,7 @@ REGISTRY: list[Detector] = [
     RenewalDetector(),
     PriceIncreaseDetector(),
     BudgetDetector(),
+    TransferDetector(),
 ]
 """All active detectors.  Append a new Detector instance here to add a
 notification type — the orchestrator discovers it automatically."""
