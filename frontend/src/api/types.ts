@@ -1354,6 +1354,7 @@ export interface MortgageSimulationSide {
   total_interest: number
   total_paid: number
   monthly_payment: number
+  next_payment_date: string | null
 }
 
 export interface MortgageSimulation {
@@ -1371,6 +1372,7 @@ export interface MortgageSimulation {
   worth_it: boolean | null
   balance_before: MortgageBalancePoint[]
   balance_after: MortgageBalancePoint[]
+  balance_invested: MortgageBalancePoint[]
 }
 
 export interface MortgageNetWorth {

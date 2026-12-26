@@ -609,6 +609,7 @@ async def simulate(
             "total_interest": float(outcome.total_interest),
             "total_paid": float(outcome.total_paid),
             "monthly_payment": float(outcome.monthly_payment),
+            "next_payment_date": outcome.next_payment_date,
         }
 
     return {
@@ -632,4 +633,8 @@ async def simulate(
         "worth_it": result.worth_it,
         "balance_before": service.balance_series(result.before_schedule),
         "balance_after": service.balance_series(result.after_schedule),
+        "balance_invested": [
+            {"date": day, "balance": float(balance), "projected": True}
+            for day, balance in result.balance_invested
+        ],
     }

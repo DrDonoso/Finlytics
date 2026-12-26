@@ -4,14 +4,14 @@ Answers the only question that matters before overpaying a mortgage: *is it
 worth it?*  It builds two schedules — the current one and a hypothetical one
 with the extra payment applied — and reports the delta between them.
 
-The headline figure is the **implied return**: the interest saved, expressed as
-an annualised rate on the money committed.  That is the number to compare
-against what the same cash would earn invested elsewhere, and unlike investment
-returns it is risk-free and untaxed.
+The implied return expresses the average annual interest saved as a share of
+the money committed. The optional investment scenario compounds a separate
+annual return over the same period and compares the gain with savings after fees.
 """
 
 from __future__ import annotations
 
+from calendar import monthrange
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -43,6 +43,7 @@ class SimulationOutcome:
     total_interest: Decimal
     total_paid: Decimal
     monthly_payment: Decimal
+    next_payment_date: date | None
 
 
 @dataclass
@@ -61,20 +62,21 @@ class SimulationResult:
     implied_annual_return: Decimal | None   # annualised return on the committed cash
     alternative_gain: Decimal | None        # what the cash would yield if invested
     worth_it: bool | None                   # net saving beats the alternative
+    balance_invested: list[tuple[date, Decimal]]
     before_schedule: Schedule               # kept so callers can chart both curves
     after_schedule: Schedule
 
 
-def _outcome(schedule: Schedule, reference: date) -> SimulationOutcome:
-    """Summarise a schedule, reporting the instalment in force after *reference*."""
-    upcoming = schedule.next_row_after(reference)
-    current = upcoming or (schedule.rows[-1] if schedule.rows else None)
+def _outcome(schedule: Schedule, month_end: date) -> SimulationOutcome:
+    """Report the first instalment after the prepayment month, if any."""
+    upcoming = schedule.next_row_after(month_end)
     return SimulationOutcome(
         months=schedule.totals.months,
         end_date=schedule.totals.end_date,
         total_interest=_q(schedule.totals.total_interest),
         total_paid=_q(schedule.totals.total_paid),
-        monthly_payment=_q(current.payment) if current else _ZERO,
+        monthly_payment=_q(upcoming.payment) if upcoming else _ZERO,
+        next_payment_date=upcoming.date if upcoming else None,
     )
 
 
@@ -128,8 +130,11 @@ def simulate_prepayment(
     )
     after = build_schedule(simulated, index)
 
-    before_summary = _outcome(before, when)
-    after_summary = _outcome(after, when)
+    # The engine applies the extra payment after that month's regular instalment,
+    # even when the chosen day precedes the contractual due day.
+    month_end = when.replace(day=monthrange(when.year, when.month)[1])
+    before_summary = _outcome(before, month_end)
+    after_summary = _outcome(after, month_end)
 
     interest_saved = _q(before_summary.total_interest - after_summary.total_interest)
     months_saved = before_summary.months - after_summary.months
@@ -137,15 +142,21 @@ def simulate_prepayment(
     net_saving = _q(interest_saved - fee)
 
     # The cash stays committed for whatever is left of the loan after the payment.
-    months_committed = sum(1 for row in after.rows if row.date >= when)
-    implied = _implied_annual_return(interest_saved, amount, months_committed)
+    remaining_dates = [row.date for row in after.rows if row.date > month_end]
+    implied = _implied_annual_return(interest_saved, amount, len(remaining_dates))
 
+    balance_invested: list[tuple[date, Decimal]] = []
     alternative_gain: Decimal | None = None
     worth_it: bool | None = None
-    if alt_return_pct is not None and months_committed > 0:
-        years = Decimal(months_committed) / _MONTHS_PER_YEAR
-        growth = (Decimal(1) + alt_return_pct / Decimal("100")) ** years
-        alternative_gain = _q(amount * growth - amount)
+    if alt_return_pct is not None and remaining_dates:
+        principal = _q(amount)
+        annual_factor = Decimal(1) + alt_return_pct / Decimal("100")
+        balance_invested.append((when, principal))
+        for month, due_date in enumerate(remaining_dates, start=1):
+            growth = annual_factor ** (Decimal(month) / _MONTHS_PER_YEAR)
+            balance_invested.append((due_date, _q(principal * growth)))
+        # The curve includes the original capital; only its gain competes with savings.
+        alternative_gain = balance_invested[-1][1] - principal
         worth_it = net_saving >= alternative_gain
 
     return SimulationResult(
@@ -161,6 +172,7 @@ def simulate_prepayment(
         implied_annual_return=implied,
         alternative_gain=alternative_gain,
         worth_it=worth_it,
+        balance_invested=balance_invested,
         before_schedule=before,
         after_schedule=after,
     )

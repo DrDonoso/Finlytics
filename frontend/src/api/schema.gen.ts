@@ -1292,6 +1292,7 @@ export interface SimulationOut {
   amount: number
   balance_after: BalancePointOut[]
   balance_before: BalancePointOut[]
+  balance_invested: BalancePointOut[]
   before: SimulationSideOut
   fee: number
   implied_annual_return: number | null
@@ -1315,6 +1316,7 @@ export interface SimulationSideOut {
   end_date: string | null
   monthly_payment: number
   months: number
+  next_payment_date: string | null
   total_interest: number
   total_paid: number
 }

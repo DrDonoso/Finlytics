@@ -495,6 +495,8 @@ class TestSimulate:
         ).json()
         assert body["payment_delta"] < 0
         assert body["months_saved"] == 0
+        assert body["before"]["next_payment_date"] == "2025-02-01"
+        assert body["after"]["next_payment_date"] == "2025-02-01"
 
     async def test_returns_both_balance_curves(self, client, mortgage_id):
         body = (
@@ -519,6 +521,22 @@ class TestSimulate:
         ).json()
         assert body["alternative_gain"] > 0
         assert body["worth_it"] is False
+        assert body["balance_invested"][0] == {
+            "date": "2025-01-01", "balance": 20000, "projected": True,
+        }
+        last = body["balance_invested"][-1]
+        assert last["date"] == body["after"]["end_date"]
+        assert last["balance"] == pytest.approx(20000 + body["alternative_gain"], abs=0.01)
+
+    async def test_rejects_returns_below_a_total_loss(self, client, mortgage_id):
+        response = await client.post(
+            f"/api/mortgages/{mortgage_id}/simulate",
+            json={
+                "amount": 1000, "payment_date": "2025-01-01", "mode": "reduce_payment",
+                "alt_return_pct": -101,
+            },
+        )
+        assert response.status_code == 422
 
     async def test_does_not_persist_the_simulated_prepayment(self, client, mortgage_id):
         await client.post(

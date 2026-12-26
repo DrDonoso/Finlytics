@@ -1142,6 +1142,8 @@ export interface Dict {
   mortgagePrepaymentDeleteConfirm: string
   mortgageModeReduceTerm: string
   mortgageModeReducePayment: string
+  mortgageModeReduceTermInfo: string
+  mortgageModeReducePaymentInfo: string
   mortgageColMode: string
   mortgageColFee: string
   // Simulator
@@ -1150,17 +1152,25 @@ export interface Dict {
   mortgageSimAmount: string
   mortgageSimDate: string
   mortgageSimMode: string
+  mortgageSimModeHelp: (mode: string) => string
   mortgageSimFee: string
   mortgageSimAltReturn: string
   mortgageSimAltReturnInfo: string
+  mortgageSimReturnTooLow: string
+  mortgageSimEnterRate: string
   mortgageSimRun: string
   mortgageSimApply: string
   mortgageSimApplied: string
   mortgageSimBefore: string
   mortgageSimAfter: string
+  mortgageSimDebtBefore: string
+  mortgageSimDebtAfter: string
+  mortgageSimInvested: string
+  mortgageSimFinalValue: string
   mortgageSimInterestSaved: string
   mortgageSimMonthsSaved: string
   mortgageSimNewPayment: string
+  mortgageSimPaymentOn: (date: string) => string
   mortgageSimNewEnd: string
   mortgageSimImpliedReturn: string
   mortgageSimImpliedReturnInfo: string
@@ -1259,8 +1269,13 @@ export interface Dict {
   assistantViewMatches: string
   mortgageSimRecalculate: string
   mortgageSimChanged: string
-  mortgageScenario: (rate: string, from: string, until: string) => string
-  mortgageDifference: string
+  mortgageSimCompare: (rate: string) => string
+  mortgageScenario: (from: string, until: string) => string
+  mortgageSimDifference: string
+  mortgageSimPrepayAhead: string
+  mortgageSimInvestAhead: string
+  mortgageSimTie: string
+  mortgageSimNoHorizon: string
   mortgageReconError: string
   mortgageChartsError: string
   mortgageUnknown: string
