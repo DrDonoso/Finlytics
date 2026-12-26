@@ -6,6 +6,7 @@ accounts                    – one row per bank/broker (BBVA, Indexa Capital, �
 categories                  – taxonomy of spending categories; is_base=True → seed data
 import_runs                 – one row per statement-file import; holds import stats
 transactions                – core ledger; dedup_hash enforces idempotent ingestion
+transfer_pairs              – possible transfers and the owner's decisions, separate from the ledger
 category_budgets            – monthly category limits, never snapshots of spending
 recurring_payments          – personal billing schedules and dismissed patterns, never ledger rows
 tags                        – free-form labels; M:N with transactions via transaction_tags
@@ -57,6 +58,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from finlytics.contracts import TransferStatus
 from finlytics.recurring import BillingInterval
 
 
@@ -258,6 +260,7 @@ class Transaction(Base):
     __table_args__ = (
         # Supports aggregation queries: by account + period
         Index("ix_transactions_account_date", "account_id", "transaction_date"),
+        Index("ix_transactions_import_run_id", "import_run_id"),
         # Supports aggregation queries: by category
         Index("ix_transactions_category_id", "category_id"),
     )
@@ -326,6 +329,33 @@ class Transaction(Base):
             f"<Transaction id={self.id} date={self.transaction_date} "
             f"amount={self.amount} desc={self.description[:30]!r}>"
         )
+
+
+Index(
+    "ix_transactions_transfer_match",
+    func.upper(Transaction.currency), Transaction.amount, Transaction.transaction_date,
+    postgresql_where=Transaction.is_system.is_(False),
+)
+
+
+class TransferPair(Base):
+    __tablename__ = "transfer_pairs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    debit_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
+    credit_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
+    status: Mapped[TransferStatus] = mapped_column(String(10), server_default="pending")
+
+    __table_args__ = (
+        UniqueConstraint("debit_id", "credit_id", name="uq_transfer_pair"),
+        CheckConstraint("debit_id <> credit_id", name="ck_transfer_distinct"),
+        CheckConstraint("status IN ('pending', 'confirmed', 'rejected')", name="ck_transfer_status"),
+        Index("ix_transfer_credit", "credit_id"),
+        Index("uq_transfer_debit", "debit_id", unique=True,
+              postgresql_where=status == "confirmed", sqlite_where=status == "confirmed"),
+        Index("uq_transfer_credit", "credit_id", unique=True,
+              postgresql_where=status == "confirmed", sqlite_where=status == "confirmed"),
+    )
 
 
 class CategoryBudget(Base):

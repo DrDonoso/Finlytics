@@ -15,8 +15,12 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_serializer
+
+LedgerView = Literal["cashflow", "spending"]
+TransferStatus = Literal["pending", "confirmed", "rejected"]
 
 
 class ExtractedTransaction(BaseModel):

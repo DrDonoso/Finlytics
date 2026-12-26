@@ -1,8 +1,8 @@
 import { useMemo, useCallback, useState } from 'react'
 import { Sankey, ResponsiveContainer, Tooltip } from 'recharts'
 import type { SankeyLinkProps, SankeyNodeProps, TooltipContentProps } from 'recharts'
-import type { Category, CashflowSummary } from '../api/types'
-import { useT, categoryLabel, formatCurrency } from '../i18n'
+import type { Category, CashflowSummary, LedgerView } from '../api/types'
+import { useT, categoryLabel, formatCurrency, ledgerLabels } from '../i18n'
 import { IconAlert, IconLoading, IconChartBar, IconArrowUp, IconArrowDown } from './icons'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import Money from './Money'
@@ -67,6 +67,7 @@ function SankeyTooltip({ active, payload, currency }: Partial<TooltipContentProp
 }
 
 interface Props {
+  view?: LedgerView
   data: CashflowSummary | null
   currency?: string
   loading: boolean
@@ -76,8 +77,10 @@ interface Props {
   onCategoryClick: (id: number | undefined) => void
 }
 
-export default function CashflowSankey({ data, currency, loading, error, categories, selectedCategoryId, onCategoryClick }: Props) {
+export default function CashflowSankey({ data, view, currency, loading, error, categories, selectedCategoryId, onCategoryClick }: Props) {
   const { t, lang, formatCurrency: fmtCur } = useT()
+  const labels = ledgerLabels(t, view)
+  const title = view === 'spending' ? `${labels.income} / ${labels.expense}` : t.chartCashflow
   const compact = useMediaQuery('(max-width: 950px)')
   const [expanded, setExpanded] = useState(false)
 
@@ -241,7 +244,7 @@ export default function CashflowSankey({ data, currency, loading, error, categor
 
   return (
     <div className="card cashflow-card">
-      <h2 className="card-title">{t.chartCashflow}</h2>
+      <h2 className="card-title">{title}</h2>
 
       {error && (
         <div className="state-box error">
@@ -268,19 +271,19 @@ export default function CashflowSankey({ data, currency, loading, error, categor
         <div>
           <div className="cashflow-totals">
             <span style={{ color: 'var(--income)' }}>
-              <IconArrowUp size={13} /> <Money value={data.total_income} currency={currency} /> {t.legendIncome}
+              <IconArrowUp size={13} /> <Money value={data.total_income} currency={currency} /> {labels.income}
             </span>
             <span style={{ color: 'var(--expense)' }}>
-              <IconArrowDown size={13} /> <Money value={data.total_expense} currency={currency} /> {t.legendExpense}
+              <IconArrowDown size={13} /> <Money value={data.total_expense} currency={currency} /> {labels.expense}
             </span>
             <span>{t.kpiNet} <Money value={data.total_income - data.total_expense} currency={currency} signed /></span>
           </div>
           <details className="cashflow-list" open={compact}>
-            <summary>{t.tableColCategory} · {t.legendIncome} / {t.legendExpense}</summary>
+            <summary>{t.tableColCategory} · {labels.income} / {labels.expense}</summary>
             <div>
               {[sankeyData.incomeNodes, sankeyData.expenseNodes].map(nodes => nodes.length > 0 && (
                 <div key={nodes[0].type}>
-                  <h3>{nodes[0].type === 'income' ? t.legendIncome : t.legendExpense}</h3>
+                  <h3>{nodes[0].type === 'income' ? labels.income : labels.expense}</h3>
                   {[...nodes].sort((a, b) => b.amount - a.amount).map(node => (
                     <button key={node.category_id ?? node.name} type="button" disabled={node.category_id == null}
                       aria-pressed={node.category_id != null && node.category_id === selectedCategoryId}
@@ -300,7 +303,7 @@ export default function CashflowSankey({ data, currency, loading, error, categor
           )}
           {(!compact || expanded) && (
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard access to the scrollable diagram
-          <section className="sankey-scroll-wrapper" tabIndex={0} aria-label={t.chartCashflow}>
+          <section className="sankey-scroll-wrapper" tabIndex={0} aria-label={title}>
             <div className="sankey-inner">
               <ResponsiveContainer width="100%" height={Math.max(390, Math.max(data.income.length, data.expense.length) * 40 + 64)}>
                 <Sankey

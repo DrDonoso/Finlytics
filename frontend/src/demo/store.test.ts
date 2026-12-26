@@ -1,9 +1,24 @@
 import { expect, it } from 'vitest'
 import { buildScenario } from './scenario'
 import {
-  byAccount, byCategory, confirmSampleStatement, listTransactions, overview,
+  byAccount, byCategory, confirmSampleStatement, listTransactions, listTransfers, overview,
   patchTransaction, recurringPayments, recurringSuggestions, reviewSampleStatement, sampleStatement,
 } from './store'
+
+it('excludes the confirmed savings pair only in spending and keeps each account movement', () => {
+  const { period } = sampleStatement
+  const flow = overview(period)
+  const spending = overview({ ...period, view: 'spending' })
+  expect(flow.total_expense - spending.total_expense).toBeCloseTo(300)
+  expect(flow.total_income - spending.total_income).toBeCloseTo(300)
+  expect(spending.net).toBe(flow.net)
+  const entries = listTransactions(period).items.filter(tx => tx.transfer_status === 'confirmed')
+  expect(entries).toHaveLength(2)
+  const [pair] = listTransfers('confirmed', entries[0].id).items
+  expect(pair.debit.account).not.toBe(pair.credit.account)
+  expect(pair.credit.amount).toBe(-pair.debit.amount)
+  expect(listTransactions({ ...period, view: 'spending' }).total).toBe(flow.num_transactions - 2)
+})
 
 it('dates the sample in the last complete local month without seeding it into the ledger', () => {
   const { sampleStatement: sample, transactions } = buildScenario(new Date(2027, 0, 1))

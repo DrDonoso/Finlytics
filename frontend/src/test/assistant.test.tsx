@@ -103,7 +103,13 @@ describe('the panel', () => {
     }) }
     const [source] = ledgerSources(query) ?? []
     const params = new URL(source.url, 'https://example.org').searchParams
-    expect(Object.fromEntries(params)).toEqual({ from: '2026-03-01', account_id: '2', tag: 'Food & drink', q: 'A&B', min: '40' })
+    expect(Object.fromEntries(params)).toEqual({
+      from: '2026-03-01', account_id: '2', tag: 'Food & drink', q: 'A&B', min: '40',
+      view: 'cashflow', exclude_system: 'true',
+    })
+    expect(ledgerSources({ name: 'get_spending_summary', ok: true, arguments: '{}' })?.[0].url).toContain('view=spending')
+    expect(ledgerSources({ ...query, arguments: '{"view":"spending"}' })?.[0].url).toContain('view=spending')
+    expect(ledgerSources({ ...query, arguments: '{"view":"invented"}' })).toBeNull()
     expect(ledgerSources({ ...query, ok: false })).toEqual([])
     expect(ledgerSources({ ...query, arguments: '{"from_date":' })).toBeNull()
     expect(ledgerSources({ ...query, arguments: '{"from_date":"2026-02-31"}' })).toBeNull()

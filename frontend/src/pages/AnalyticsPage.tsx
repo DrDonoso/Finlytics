@@ -7,11 +7,12 @@ import {
 import { errorMessage } from '../api/errors'
 import GlobalFilterBar from '../components/GlobalFilterBar'
 import FinanceNav from '../components/FinanceNav'
+import LedgerViewSwitch from '../components/LedgerViewSwitch'
 import QueryFailure from '../components/QueryFailure'
 import SpendingOverTime from '../components/SpendingOverTime'
 import SpendingByAccount from '../components/SpendingByAccount'
 import CashflowSankey from '../components/CashflowSankey'
-import { useT } from '../i18n'
+import { ledgerLabels, useT } from '../i18n'
 import { closedPeriod, presetRange, type DateRange } from '../utils'
 import { useToday } from '../hooks/useToday'
 import { isoDate } from '../utils/dates'
@@ -39,7 +40,8 @@ export default function AnalyticsPage() {
 
 function Trends({ initial }: { initial: DateRange }) {
   const { t } = useT()
-  const { filters, setFilters, defaults } = useUrlFilters(() => initial)
+  const { filters, setFilters, defaults } = useUrlFilters(() => initial, 'spending')
+  const labels = ledgerLabels(t, filters.view)
 
   const EMPTY: never[] = useMemo(() => [], [])
   const accounts   = useAccounts().data   ?? EMPTY
@@ -48,6 +50,7 @@ function Trends({ initial }: { initial: DateRange }) {
   const currency = accounts.find(account => account.id === filters.account_id)?.currency
 
   const params: SummaryParams = useMemo(() => ({
+    view:        filters.view,
     from:        filters.from || undefined,
     to:          filters.to   || undefined,
     account_id:  filters.account_id,
@@ -58,6 +61,7 @@ function Trends({ initial }: { initial: DateRange }) {
 
   // by-account: no account_id so all accounts appear, but category + tags + flow still apply
   const byAccountParams: SummaryParams = useMemo(() => ({
+    view:        params.view,
     from:        params.from,
     to:          params.to,
     category_id: params.category_id,
@@ -79,6 +83,7 @@ function Trends({ initial }: { initial: DateRange }) {
   return (
     <>
       <FinanceNav filters={filters} />
+      <LedgerViewSwitch view={filters.view ?? 'spending'} onChange={view => setFilters(f => ({ ...f, view }))} />
       <GlobalFilterBar
         filters={filters}
         defaults={defaults}
@@ -86,16 +91,17 @@ function Trends({ initial }: { initial: DateRange }) {
         categories={categories}
         tags={allTags}
         onChange={setFilters}
-        onClear={() => setFilters({ ...defaults, tags: [] })}
+        onClear={() => setFilters({ ...defaults, view: filters.view, tags: [] })}
       />
 
       <div className="flow-switch" role="group" aria-label={t.chartCashflow}>
         <button type="button" aria-pressed={!filters.flow} onClick={() => handleFlowClick(undefined)}>{t.tableFilterAll}</button>
-        <button type="button" aria-pressed={filters.flow === 'income'} onClick={() => handleFlowClick('income')}>{t.legendIncome}</button>
-        <button type="button" aria-pressed={filters.flow === 'expense'} onClick={() => handleFlowClick('expense')}>{t.legendExpense}</button>
+        <button type="button" aria-pressed={filters.flow === 'income'} onClick={() => handleFlowClick('income')}>{labels.income}</button>
+        <button type="button" aria-pressed={filters.flow === 'expense'} onClick={() => handleFlowClick('expense')}>{labels.expense}</button>
       </div>
       <div className="charts-row">
         <SpendingOverTime
+          view={params.view}
           data={series.data ?? []}
           currency={currency}
           daily={daily}
@@ -105,6 +111,7 @@ function Trends({ initial }: { initial: DateRange }) {
           onFlowClick={handleFlowClick}
         />
         <SpendingByAccount
+          view={params.view}
           showContext={filters.account_id != null}
           data={byAccount.data ?? []}
           loading={byAccount.isPending}
@@ -115,6 +122,7 @@ function Trends({ initial }: { initial: DateRange }) {
       </div>
 
       <CashflowSankey
+        view={params.view}
         data={cashflow.data ?? null}
         currency={currency}
         loading={cashflow.isPending}

@@ -201,7 +201,7 @@
   .mobile-latest strong { grid-column: 1 / -1; font-size: var(--text-md); }
   .mobile-latest .expense { color: var(--expense); }
   .mobile-latest .income { color: var(--income); }
-  .finances-page .period-summary .card-link { display: none; }
+  .finances-page .period-summary .card-header .card-link { display: none; }
   .charts-row-category { gap: var(--space-3); }
   .cat-card .rank-row { padding-block: var(--space-2); }
   .cat-card .rank-total { font-size: var(--text-sm); padding-top: var(--space-2); }

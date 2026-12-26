@@ -62,8 +62,8 @@ function periodArguments(range: { from: string; to: string }) {
 
 function spendingLastMonth(lang: Lang): DemoAnswer {
   const range = monthRange(1)
-  const summary = store.overview({ from: range.from, to: range.to })
-  const categories = store.byCategory({ from: range.from, to: range.to }).slice(0, 3)
+  const summary = store.overview({ ...range, view: 'spending' })
+  const categories = store.byCategory({ ...range, view: 'spending' }).slice(0, 3)
 
   const lines = categories.map(c => pick(
     lang,
@@ -92,9 +92,9 @@ function spendingLastMonth(lang: Lang): DemoAnswer {
 
 function biggestCategory(lang: Lang): DemoAnswer {
   const range = monthRange(1)
-  const categories = store.byCategory({ from: range.from, to: range.to })
+  const categories = store.byCategory({ ...range, view: 'spending' })
   const top = categories[0]
-  const total = store.overview(range).total_expense
+  const total = store.overview({ ...range, view: 'spending' }).total_expense
 
   if (!top) {
     return {
@@ -128,8 +128,8 @@ function biggestCategory(lang: Lang): DemoAnswer {
 }
 
 function compareQuarters(lang: Lang): DemoAnswer {
-  const previous = quarterRange(1)
-  const current = quarterRange(0)
+  const previous = { ...quarterRange(1), view: 'spending' as const }
+  const current = { ...quarterRange(0), view: 'spending' as const }
   const a = store.overview(previous)
   const b = store.overview(current)
   const delta = b.total_expense - a.total_expense
@@ -163,7 +163,7 @@ function compareQuarters(lang: Lang): DemoAnswer {
 
 function subscriptions(lang: Lang): DemoAnswer {
   const range = monthRange(1)
-  const merchants = store.byMerchant({ from: range.from, to: range.to })
+  const merchants = store.byMerchant({ ...range, view: 'spending' })
     .filter(m => m.count >= 1)
     .slice(0, 5)
   const total = merchants.reduce((s, m) => s + m.amount, 0)
@@ -188,7 +188,7 @@ function subscriptions(lang: Lang): DemoAnswer {
 
 function whereToCut(lang: Lang): DemoAnswer {
   const range = monthRange(1)
-  const categories = store.byCategory({ from: range.from, to: range.to }).slice(0, 3)
+  const categories = store.byCategory({ ...range, view: 'spending' }).slice(0, 3)
   const trimmable = categories.reduce((sum, c) => sum + c.amount * 0.15, 0)
 
   const lines = categories.map(c => pick(

@@ -85,7 +85,13 @@ In the **public demo**, choose **Try a sample import** on Home to correct a cate
 | **Subscriptions and bills** (`/subscriptions`) | Upcoming charges by month, confirmed annual costs and monthly averages by currency, and price history linked to the ledger. |
 | **Statements** (`/statements`) | Monthly import history, category changes and original PDFs. Deletion shows the month, account scope and affected row count before you confirm. |
 
-In **Finances → Budgets**, pick a month and enter a limit for any category, even before the first import. Changes apply only to that month. Spending includes debits across all accounts in the limit's currency, excluding opening balances. Refunds count as income, as in Finances. Totals never mix currencies or include categories without limits. The dates show what has actually been recorded: a partial month's remaining amount is not a live bank balance.
+**Transfers between your accounts.** Finlytics checks existing history once on upgrade. When you save a statement, it checks new entries against other bank and savings accounts after duplicate removal, not during preview. Correcting an amount also triggers a check. A debit and credit must match to the cent in the same currency, up to five calendar days apart in either order. They can cross months and arrive in different uploads. A missing counterpart, the word “transfer” or a category alone never removes a payment from spending.
+
+**Transactions → Review transfers** shows the number of pending matches, including those outside the current filters. Open it to compare possible pairs, including competing matches. Only your confirmation excludes both entries from spending and income, even when viewing a single account or month. Dismiss a pair without affecting other candidates, or undo a decision. Unlink a confirmed pair before changing its amount. Reimporting a statement preserves decisions; deleting one side releases the other.
+
+**Finances** and **Trends** open on **Spending excluding transfers**. For example, a €100 purchase and a confirmed €300 transfer to savings show €100 spent. Switch to **Cash flow** to see the €400 outflow and €300 inflow. Both entries keep their original dates, account activity and balances. The public demo shows a confirmed example without allowing transfer decisions.
+
+In **Finances → Budgets**, pick a month and enter a limit for any category, even before the first import. Changes apply only to that month. Spending includes debits across all accounts in the limit's currency, excluding opening balances and confirmed internal transfers. Refunds count as income, as in Finances. Totals never mix currencies or include categories without limits. The dates show what has actually been recorded: a partial month's remaining amount is not a live bank balance.
 
 **Suggested limits** average up to three earlier completed months. Finlytics estimates coverage from transaction dates: each account tracked in that currency must have activity in the month and history spanning both boundaries. A missing or incomplete month is skipped; a covered month with no spending in that category counts as zero. Review the months, edit the amount and save to accept it. No suggestion is applied automatically.
 
@@ -156,6 +162,8 @@ Detectors run in the background for missing monthly statements, overdue ESPP upl
 - **Push notifications** to your phone or computer, even with Finlytics closed. Turn them on per device; a new alert arrives at once, and the statements missing on the 1st of a month arrive as one notification. Tapping it opens the right page and marks those alerts as read, and the installed app's icon shows how many are unread. *Send a test notification* checks the whole chain.
 - **Telegram**: connect a bot and the same reminders arrive there too.
 - **Which alerts to send**: turn each type off for push and Telegram alike; the bell always shows them all.
+
+**Transfers to review** groups pending matches in one alert. Open it to review the pairs. The count updates as you work, and the alert clears when none remain. Checking again or resolving a match does not resend it. Push and Telegram omit account details and amounts.
 
 **Budget alerts** start off. Enable them in **Finances → Budgets** for the current month. Each category can trigger one alert at 80% and one at 100%. If one update crosses both, only the 100% alert fires. Refreshing or correcting transactions cannot replay an alert. Push and Telegram omit category names and amounts.
 

@@ -146,6 +146,7 @@ const MONEY_ROUTES: [string, React.ReactNode][] = [
   ['/demo/import', <GuidedImportPage key="guide" />],
   ['/finances', <FinancesOverviewPage key="f" />],
   ['/transactions', <TransactionsPage key="t" />],
+  ['/transactions?transfers=confirmed', <TransactionsPage key="transfers" />],
   ['/budgets', <BudgetsPage key="budgets" />],
   ['/subscriptions', <SubscriptionsPage key="bills" />],
   ['/investments', <InvestmentsLandingPage key="i" />],
@@ -162,7 +163,7 @@ function renderRoute(path: string, element: React.ReactNode) {
             <MemoryRouter initialEntries={[path]}>
               <Routes>
                 <Route path="/" element={<Layout />}>
-                  <Route path={path === '/' ? '/' : path.slice(1)} element={element} />
+                  <Route path={path === '/' ? '/' : path.slice(1).split('?')[0]} element={element} />
                 </Route>
               </Routes>
             </MemoryRouter>

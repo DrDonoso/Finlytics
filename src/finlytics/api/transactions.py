@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from finlytics.api.deps import get_db
 from finlytics.api.schemas import TransactionOut, TransactionPage, TransactionUpdate
+from finlytics.contracts import LedgerView
 from finlytics.db import queries
 from finlytics.db.queries import DedupCollisionError
+from finlytics.db.queries.transfers import TransferConflict
 from finlytics.db.queries.types import UpdatedTransactionRow
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -19,6 +21,7 @@ _SORT_ALLOWLIST = {"date", "amount", "description", "merchant", "category", "acc
 
 @router.get("", response_model=TransactionPage)
 async def list_transactions(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -43,6 +46,7 @@ async def list_transactions(
 
     items, total = await queries.get_transactions(
         session,
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -87,7 +91,7 @@ async def patch_transaction(
             tags=body.tags,
             merchant=body.merchant,
         )
-    except DedupCollisionError as exc:
+    except (DedupCollisionError, TransferConflict) as exc:
         raise HTTPException(status_code=409, detail=str(exc))
 
     if result is None:

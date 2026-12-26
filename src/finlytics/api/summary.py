@@ -23,6 +23,7 @@ from finlytics.api.schemas import (
     OverviewOut,
     TransactionMonthsOut,
 )
+from finlytics.contracts import LedgerView
 from finlytics.db import queries
 from finlytics.db.queries.types import (
     AccountSummaryRow,
@@ -39,6 +40,7 @@ router = APIRouter(prefix="/summary", tags=["summary"])
 
 @router.get("/overview", response_model=OverviewOut)
 async def overview(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -55,6 +57,7 @@ async def overview(
 ) -> OverviewSummary:
     return await queries.get_overview(
         session,
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -72,6 +75,7 @@ async def overview(
 
 @router.get("/by-category", response_model=list[ByCategoryRow])
 async def by_category(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -82,13 +86,14 @@ async def by_category(
     session: AsyncSession = Depends(get_db),
 ) -> list[CategorySummaryRow]:
     return await queries.get_by_category(
-        session, from_date=from_date, to_date=to_date, account_id=account_id, tags=tag, flow=flow,
+        session, view=view, from_date=from_date, to_date=to_date, account_id=account_id, tags=tag, flow=flow,
         merchant=merchant, day=day,
     )
 
 
 @router.get("/by-month", response_model=list[ByMonthRow])
 async def by_month(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -99,6 +104,7 @@ async def by_month(
 ) -> list[MonthSummaryRow]:
     return await queries.get_by_month(
         session,
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -110,6 +116,7 @@ async def by_month(
 
 @router.get("/by-day", response_model=list[ByDayRow])
 async def by_day(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -121,6 +128,7 @@ async def by_day(
 ) -> list[DaySummaryRow]:
     return await queries.get_by_day(
         session,
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -133,6 +141,7 @@ async def by_day(
 
 @router.get("/by-merchant", response_model=list[ByMerchantRow])
 async def by_merchant(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -143,13 +152,14 @@ async def by_merchant(
     session: AsyncSession = Depends(get_db),
 ) -> list[MerchantSummaryRow]:
     return await queries.get_by_merchant(
-        session, from_date=from_date, to_date=to_date, account_id=account_id, tags=tag, flow=flow,
+        session, view=view, from_date=from_date, to_date=to_date, account_id=account_id, tags=tag, flow=flow,
         category_id=category_id, day=day,
     )
 
 
 @router.get("/by-account", response_model=list[ByAccountRow])
 async def by_account(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     category_id: int | None = Query(None),
@@ -158,12 +168,13 @@ async def by_account(
     session: AsyncSession = Depends(get_db),
 ) -> list[AccountSummaryRow]:
     return await queries.get_by_account(
-        session, from_date=from_date, to_date=to_date, category_id=category_id, tags=tag, flow=flow
+        session, view=view, from_date=from_date, to_date=to_date, category_id=category_id, tags=tag, flow=flow
     )
 
 
 @router.get("/cashflow", response_model=CashflowOut)
 async def cashflow(
+    view: LedgerView = "cashflow",
     from_date: date | None = Query(None, alias="from"),
     to_date: date | None = Query(None, alias="to"),
     account_id: int | None = Query(None),
@@ -179,7 +190,8 @@ async def cashflow(
     into multiple tags (OR semantics).
     """
     return await queries.get_cashflow(
-        session, from_date=from_date, to_date=to_date, account_id=account_id, category_id=category_id, tags=tag, flow=flow
+        session, view=view, from_date=from_date, to_date=to_date, account_id=account_id,
+        category_id=category_id, tags=tag, flow=flow,
     )
 
 

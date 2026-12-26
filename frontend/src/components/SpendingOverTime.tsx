@@ -2,11 +2,12 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
-import type { DaySummary, MonthSummary } from '../api/types'
-import { useT } from '../i18n'
+import type { DaySummary, LedgerView, MonthSummary } from '../api/types'
+import { ledgerLabels, useT } from '../i18n'
 import { IconAlert, IconLoading, IconChartBar } from './icons'
 
 interface Props {
+  view?: LedgerView
   data: MonthSummary[] | DaySummary[]
   currency?: string
   daily: boolean
@@ -22,8 +23,9 @@ function shortMonth(ym: string, locale: string): string {
   return date.toLocaleDateString(locale, { month: 'short', year: '2-digit' })
 }
 
-export default function SpendingOverTime({ data, daily, currency, loading, error, selectedFlow, onFlowClick }: Props) {
+export default function SpendingOverTime({ data, view, daily, currency, loading, error, selectedFlow, onFlowClick }: Props) {
   const { t, locale, formatCurrency, formatCompactCurrency } = useT()
+  const labels = ledgerLabels(t, view)
   const dayLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
   const chartData = data.map(d => ({
     ...d, period: 'day' in d ? dayLabel.format(new Date(`${d.day}T12:00:00`)) : shortMonth(d.month, locale),
@@ -82,7 +84,7 @@ export default function SpendingOverTime({ data, daily, currency, loading, error
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Bar
               dataKey="expense"
-              name={t.legendExpense}
+              name={labels.expense}
               fill="var(--expense-fill)"
               radius={[4, 4, 0, 0]}
               maxBarSize={60}
@@ -92,7 +94,7 @@ export default function SpendingOverTime({ data, daily, currency, loading, error
             />
             <Bar
               dataKey="income"
-              name={t.legendIncome}
+              name={labels.income}
               fill="var(--income-fill)"
               radius={[4, 4, 0, 0]}
               maxBarSize={60}

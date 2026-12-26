@@ -17,6 +17,7 @@ Route layout:
   /api/budgets            — monthly category limits, spending and suggestions
   /api/categories         — list spending categories
   /api/transactions       — paginated transaction ledger
+  /api/transfers          — internal transfer review and decisions
   /api/recurring-payments — recurring bills, subscriptions and estimated charges
   /api/summary/overview   — total expense/income/net + top category
   /api/summary/by-category
@@ -74,6 +75,7 @@ from finlytics.api.statements import router as statements_router
 from finlytics.api.summary import router as summary_router
 from finlytics.api.tags import router as tags_router
 from finlytics.api.transactions import router as transactions_router
+from finlytics.api.transfers import router as transfers_router
 from finlytics.api.version import router as version_router
 from finlytics.api.whats_new import router as whats_new_router
 from finlytics.notifications.import_summaries import import_summary_loop
@@ -209,6 +211,7 @@ app.include_router(rules_router,         prefix="/api", dependencies=_auth)
 app.include_router(statements_router,    prefix="/api", dependencies=_auth)
 app.include_router(tags_router,          prefix="/api", dependencies=_auth)
 app.include_router(transactions_router,  prefix="/api", dependencies=_auth)
+app.include_router(transfers_router,     prefix="/api", dependencies=_auth)
 app.include_router(recurring_router,     prefix="/api", dependencies=_auth)
 app.include_router(summary_router,       prefix="/api", dependencies=_auth)
 app.include_router(imports_router,       prefix="/api", dependencies=_auth)

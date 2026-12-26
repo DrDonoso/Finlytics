@@ -37,6 +37,7 @@ function filtersFrom(request: Request): Filters {
   const q = new URL(request.url).searchParams
   const tags = q.getAll('tag').filter(Boolean)
   return {
+    view: q.get('view') === 'spending' ? 'spending' : 'cashflow',
     from: str(q.get('from')),
     to: str(q.get('to')),
     day: str(q.get('day')),
@@ -100,6 +101,13 @@ const reference = [
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
 const transactions = [
+  http.get('/api/transfers', ({ request }) => {
+    const q = new URL(request.url).searchParams
+    return HttpResponse.json(store.listTransfers(
+      q.get('status') ?? 'pending', num(q.get('transaction_id')), num(q.get('offset')), num(q.get('limit')),
+      filtersFrom(request),
+    ))
+  }),
   http.get('/api/transactions', ({ request }) => {
     const q = new URL(request.url).searchParams
     return HttpResponse.json(store.listTransactions(filtersFrom(request), {
@@ -115,6 +123,11 @@ const transactions = [
   http.patch('/api/transactions/:id', async ({ params, request }) => {
     const id = Number(params.id)
     const patch = await request.json()
+    if (patch && typeof patch === 'object' && 'amount' in patch) {
+      const pair = store.listTransfers('confirmed', id).items[0]
+      const entry = pair && (pair.debit.transaction_id === id ? pair.debit : pair.credit)
+      if (entry && patch.amount !== entry.amount) return HttpResponse.json({}, { status: 409 })
+    }
     const updated = store.patchTransaction(id, patch as Parameters<typeof store.patchTransaction>[1])
     if (updated === null) {
       return HttpResponse.json({ detail: 'Transaction not found' }, { status: 404 })

@@ -24,6 +24,7 @@ import type {
   FidelityReminderResponse, InvestmentConnection, InvestmentPortfolio,
   MerchantSummary, MonthSummary, MortgageSimulation, Overview, SummaryMonths,
   RecurringOverview, RecurringPayment, RecurringSuggestion, Tag, Transaction, TransactionPage, TransactionPatch,
+  LedgerView, TransferLeg, TransferPage, TransferPair,
 } from '../api/types'
 import type { FixedSchedulePrepayment } from '../mortgage/calc'
 import { buildFixedSchedule } from '../mortgage/calc'
@@ -77,6 +78,7 @@ export function confirmSampleStatement(category: string, skipDuplicate: boolean)
 // ─── Filtering ────────────────────────────────────────────────────────────────
 
 export interface Filters {
+  view?: LedgerView
   from?: string
   to?: string
   day?: string
@@ -111,6 +113,7 @@ export function applyFilters(rows: Transaction[], f: Filters): Transaction[] {
 
   return rows.filter(tx => {
     if (tx.is_system) return false
+    if (f.view === 'spending' && tx.transfer_status === 'confirmed') return false
     if (f.currency && tx.currency !== f.currency) return false
     if (f.from && tx.transaction_date < f.from) return false
     if (f.to && tx.transaction_date > f.to) return false
@@ -206,6 +209,29 @@ export function listTransactions(
   const limit = opts.limit ?? 50
   const offset = opts.offset ?? 0
   return { items: sorted.slice(offset, offset + limit), total: sorted.length, limit, offset }
+}
+
+export function listTransfers(status: string, transactionId?: number, offset = 0, limit = 20, filters: Filters = {}): TransferPage {
+  if (status !== 'confirmed') return { items: [], total: 0 }
+  const linked = transactions.filter(tx => tx.transfer_status === 'confirmed')
+  const visible = new Set(applyFilters(linked, filters).map(tx => tx.id))
+  const credits = new Map(linked.filter(tx => tx.amount > 0).map(tx => [tx.transaction_date, tx]))
+  const leg = (tx: Transaction): TransferLeg => ({
+    transaction_id: tx.id, account: tx.account, transaction_date: tx.transaction_date,
+    amount: tx.amount, currency: tx.currency, description: tx.description,
+  })
+  const pairs: TransferPair[] = []
+  for (const debit of linked) {
+    if (debit.amount >= 0) continue
+    const credit = credits.get(debit.transaction_date)
+    if (!credit || (transactionId != null && debit.id !== transactionId && credit.id !== transactionId)) continue
+    if (!visible.has(debit.id) && !visible.has(credit.id)) continue
+    pairs.push({
+      id: debit.id, status: 'confirmed', debit: leg(debit), credit: leg(credit),
+      days_apart: 0, competing: false, account_reference: includesCI(credit.description, debit.account),
+    })
+  }
+  return { items: pairs.slice(offset, offset + limit), total: pairs.length }
 }
 
 /** Applies a patch in place and returns the updated row, or null when unknown. */
@@ -311,7 +337,7 @@ export function budgets(month = currentMonth): BudgetOverview {
   const result: BudgetOverview = { month, alerts_enabled: false, groups: [] }
   if (!summaryMonths().months.slice(-3).includes(month)) return result
   const limits = new Map([['Groceries', month === currentMonth ? 400 : 450], ['Dining', 200], ['Entertainment', 150]])
-  const actuals = byCategory(monthRange(month))
+  const actuals = byCategory({ ...monthRange(month), view: 'spending' })
   const categories = scenario.categories.flatMap((category): BudgetCategory[] => {
     const limit = limits.get(category.name)
     if (!limit) return []
@@ -332,7 +358,7 @@ export function budgetSuggestions(month = currentMonth): BudgetSuggestion[] {
   const selected = earlier.filter(key => budgetCoverage(key).complete).slice(0, 3)
   if (!selected.length) return []
   const skipped = earlier.indexOf(selected[selected.length - 1]) + 1 - selected.length
-  const periods = selected.map(key => ({ month: key, rows: byCategory(monthRange(key)) }))
+  const periods = selected.map(key => ({ month: key, rows: byCategory({ ...monthRange(key), view: 'spending' }) }))
   return scenario.categories.flatMap(category => {
     const history = periods.map(period => ({
       month: period.month, spent: period.rows.find(row => row.category_id === category.id)?.amount ?? 0,
@@ -361,6 +387,7 @@ export function overview(f: Filters): Overview {
     total_income: cents(income),
     net: cents(income - expense),
     num_transactions: rows.length,
+    excluded_transfers: f.view === 'spending' ? applyFilters(transactions, { ...f, view: 'cashflow' }).length - rows.length : 0,
     top_category: top ? { name: top[0], amount: cents(top[1]) } : null,
     currency: f.currency ?? 'EUR',
   }
@@ -386,22 +413,24 @@ export function byCategory(f: Filters): CategorySummary[] {
 
 /** Shared expense/income/net bucketing used by the month, day and account views. */
 function bucket<K extends string>(
-  rows: Transaction[],
+  filters: Filters,
   keyOf: (tx: Transaction) => K,
 ): Map<K, { expense: number; income: number }> {
   const acc = new Map<K, { expense: number; income: number }>()
-  for (const t of rows) {
+  for (const t of applyFilters(transactions, { ...filters, view: 'cashflow' })) {
     const k = keyOf(t)
     const cur = acc.get(k) ?? { expense: 0, income: 0 }
-    if (t.amount < 0) cur.expense -= t.amount
-    else cur.income += t.amount
+    if (filters.view !== 'spending' || t.transfer_status !== 'confirmed') {
+      if (t.amount < 0) cur.expense -= t.amount
+      else cur.income += t.amount
+    }
     acc.set(k, cur)
   }
   return acc
 }
 
 export function byMonth(f: Filters): MonthSummary[] {
-  const acc = bucket(applyFilters(transactions, f), t => t.transaction_date.slice(0, 7))
+  const acc = bucket(f, t => t.transaction_date.slice(0, 7))
   return [...acc.entries()]
     .map(([month, v]) => ({
       month,
@@ -413,7 +442,7 @@ export function byMonth(f: Filters): MonthSummary[] {
 }
 
 export function byDay(f: Filters): DaySummary[] {
-  const acc = bucket(applyFilters(transactions, f), t => t.transaction_date)
+  const acc = bucket(f, t => t.transaction_date)
   return [...acc.entries()]
     .map(([day, v]) => ({
       day,
@@ -425,7 +454,7 @@ export function byDay(f: Filters): DaySummary[] {
 }
 
 export function byAccount(f: Filters): AccountSummary[] {
-  const acc = bucket(applyFilters(transactions, f), t => t.account)
+  const acc = bucket(f, t => t.account)
   return [...acc.entries()]
     .map(([account, v]) => ({
       account,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import type { TransactionsViewFilters } from '../api/types'
+import type { LedgerView, TransactionsViewFilters } from '../api/types'
 import type { DateRange } from '../utils'
 import { parseAmount } from '../utils/parseNumber'
 
@@ -9,7 +9,7 @@ export type FiltersUpdate =
   | ((prev: TransactionsViewFilters) => TransactionsViewFilters)
 
 const FILTER_KEYS = new Set([
-  'from', 'to', 'account_id', 'category_id', 'currency', 'exclude_system', 'tag', 'flow', 'merchant', 'q', 'min', 'max', 'day',
+  'from', 'to', 'account_id', 'category_id', 'currency', 'exclude_system', 'tag', 'flow', 'merchant', 'q', 'min', 'max', 'day', 'view',
 ])
 
 export function isIsoDate(value: string): boolean {
@@ -49,7 +49,7 @@ function readText(params: URLSearchParams, key: string): string | undefined {
  * URL → filters. A missing `from`/`to` means the page default; a present but
  * empty one means an open end. Malformed values are dropped, never thrown.
  */
-export function parseFilters(params: URLSearchParams, defaults: DateRange): TransactionsViewFilters {
+export function parseFilters(params: URLSearchParams, defaults: DateRange, defaultView?: LedgerView): TransactionsViewFilters {
   const filters: TransactionsViewFilters = {
     from: readRangeEnd(params, 'from', defaults.from),
     to:   readRangeEnd(params, 'to', defaults.to),
@@ -64,6 +64,9 @@ export function parseFilters(params: URLSearchParams, defaults: DateRange): Tran
   if (params.get('exclude_system') === 'true') filters.exclude_system = true
   const flow = params.get('flow')
   if (flow === 'expense' || flow === 'income') filters.flow = flow
+  const view = params.get('view')
+  if (view === 'spending' || view === 'cashflow') filters.view = view
+  else if (defaultView) filters.view = defaultView
   const merchant = readText(params, 'merchant')
   if (merchant !== undefined) filters.merchant = merchant
   const description = readText(params, 'q')
@@ -93,6 +96,7 @@ export function serializeFilters(filters: TransactionsViewFilters, defaults: Dat
   if (filters.exclude_system) params.set('exclude_system', 'true')
   for (const tag of filters.tags) params.append('tag', tag)
   if (filters.flow) params.set('flow', filters.flow)
+  if (filters.view) params.set('view', filters.view)
   if (filters.merchant) params.set('merchant', filters.merchant)
   if (filters.description) params.set('q', filters.description)
   if (filters.amount_min !== undefined) params.set('min', String(filters.amount_min))
@@ -105,13 +109,13 @@ export function serializeFilters(filters: TransactionsViewFilters, defaults: Dat
  * Filter state kept in the query string, so a reload, the back button or a
  * shared link restores the same view. `makeDefaults` is read once, on mount.
  */
-export function useUrlFilters(makeDefaults: () => DateRange) {
+export function useUrlFilters(makeDefaults: () => DateRange, defaultView?: LedgerView) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [defaults] = useState<DateRange>(() => {
     const { from, to } = makeDefaults()
     return { from, to }
   })
-  const filters = useMemo(() => parseFilters(searchParams, defaults), [searchParams, defaults])
+  const filters = useMemo(() => parseFilters(searchParams, defaults, defaultView), [searchParams, defaults, defaultView])
 
   // Navigations commit in a transition, so two updates in one tick would both
   // start from the rendered URL and the second would drop the first. Updates
@@ -137,9 +141,9 @@ export function useUrlFilters(makeDefaults: () => DateRange) {
     }
     const search = params.toString()
     if (search === current.search) return
-    latest.current = { filters: parseFilters(params, defaults), search }
+    latest.current = { filters: parseFilters(params, defaults, defaultView), search }
     setParamsRef.current(params, { replace: true })
-  }, [defaults])
+  }, [defaults, defaultView])
 
   return { filters, setFilters, defaults }
 }

@@ -1,5 +1,6 @@
 import { useState, useMemo, useId } from 'react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Account, Category, GlobalFilters, Tag, Transaction, TransactionPage, TransactionsParams } from '../api/types'
 import { IS_DEMO } from '../demo/config'
@@ -12,6 +13,7 @@ import TagEditor from './TagEditor'
 import RuleFormModal from './RuleFormModal'
 import TransactionDetailModal from './TransactionDetailModal'
 import CardHeader from './CardHeader'
+import { transferLink } from './FinanceNav'
 import CategoryBadge from './CategoryBadge'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { IconReceipt, IconCheck, IconClose, IconSettings, IconPencil, IconArrowLeft, IconArrowRight, IconChevronRight } from './icons'
@@ -136,10 +138,11 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
   // Patches the row in place instead of refetching: an edit that moves the row
   // out of the current filter must not make it vanish under the cursor.
   function replaceRow(updated: Transaction) {
+    const amountChanged = data?.items.find(item => item.id === updated.id)?.amount !== updated.amount
     queryClient.setQueryData<TransactionPage>(queryKeys.transactions(params), current =>
       current && { ...current, items: current.items.map(item => (item.id === updated.id ? updated : item)) },
     )
-    void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll, refetchType: 'none' })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll, refetchType: amountChanged ? 'active' : 'none' })
     refreshLedgerSummaries(queryClient)
   }
 
@@ -302,6 +305,9 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
                         </span>
                         {sortCol !== 'date' && <span>{formatDate(tx.transaction_date, lang)}</span>}
                         {tx.is_system && <span>{t.systemTxBadge}</span>}
+                        {tx.transfer_status && (
+                          <span className={`transfer-status ${tx.transfer_status}`}>{t.transfers.badges[tx.transfer_status]}</span>
+                        )}
                       </span>
                       <Money value={tx.amount} currency={tx.currency} signed className={`td-amount ${tx.amount < 0 ? 'neg' : 'pos'}`} />
                       <IconChevronRight size={16} />
@@ -387,7 +393,7 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
                               className="cell-sign"
                               aria-label={t.txDetailSignLabel}
                               value={editData.sign}
-                              disabled={saving}
+                              disabled={saving || tx.transfer_status === 'confirmed'}
                               onChange={e => setEditData(d => d ? { ...d, sign: e.target.value as '-' | '+' } : d)}
                             >
                               <option value="-">{t.previewSignExpense}</option>
@@ -400,11 +406,14 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
                               aria-label={t.tableColAmount}
                               style={{ color: amountColor, textAlign: 'right', width: 90 }}
                               value={editData.absAmount}
-                              disabled={saving}
+                              disabled={saving || tx.transfer_status === 'confirmed'}
                               onChange={e => setEditData(d => d ? { ...d, absAmount: e.target.value } : d)}
                               onKeyDown={e => { if (e.key === 'Enter') commitEdit(tx); if (e.key === 'Escape') cancelEdit() }}
                             />
                           </div>
+                          {tx.transfer_status === 'confirmed' && (
+                            <Link className="transfer-lock" to={transferLink('confirmed', tx.id)}>{t.transfers.unlock}</Link>
+                          )}
                           {saveError && (
                             <div className="save-error">{saveError}</div>
                           )}
@@ -442,6 +451,11 @@ export default function TransactionsTable({ globalFilters, accounts, categories,
                         )}
                         {tx.detail && (
                           <div className="tx-detail-subline">{tx.detail}</div>
+                        )}
+                        {tx.transfer_status && (
+                          <Link className={`transfer-status ${tx.transfer_status}`} to={transferLink(tx.transfer_status, tx.id)}>
+                            {t.transfers.badges[tx.transfer_status]}
+                          </Link>
                         )}
                       </td>
                       <td className="td-merchant">{tx.merchant ?? ''}</td>

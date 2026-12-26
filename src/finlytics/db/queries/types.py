@@ -22,6 +22,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TypedDict
 
+from finlytics.contracts import TransferStatus
+
 __all__ = [
     "AccountRow",
     "AccountSummaryRow",
@@ -48,6 +50,8 @@ __all__ = [
     "TagWithCountRow",
     "TopCategory",
     "TransactionRow",
+    "TransferLegRow",
+    "TransferRow",
     "UpdatedTransactionRow",
 ]
 
@@ -170,6 +174,7 @@ class TransactionRow(TypedDict):
     merchant: str | None
     detail: str | None
     is_system: bool
+    transfer_status: TransferStatus | None
 
 
 class UpdatedTransactionRow(TypedDict):
@@ -186,6 +191,27 @@ class UpdatedTransactionRow(TypedDict):
     tags: list[str]
     merchant: str | None
     detail: str | None
+    is_system: bool
+    transfer_status: TransferStatus | None
+
+
+class TransferLegRow(TypedDict):
+    transaction_id: int
+    account: str
+    transaction_date: date
+    amount: float
+    currency: str
+    description: str
+
+
+class TransferRow(TypedDict):
+    id: int
+    status: TransferStatus
+    debit: TransferLegRow
+    credit: TransferLegRow
+    days_apart: int
+    account_reference: bool
+    competing: bool
 
 
 class DateRange(TypedDict):
@@ -207,6 +233,7 @@ class OverviewSummary(TypedDict):
     total_income: float
     net: float
     num_transactions: int
+    excluded_transfers: int
     top_category: TopCategory | None
     currency: str
 

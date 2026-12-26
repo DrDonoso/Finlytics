@@ -1,17 +1,20 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import type { SummaryParams } from '../api/types'
-import { useAccounts, useCategories, useTags, useOverview } from '../api/queries'
+import { useAccounts, useCategories, useTags, useOverview, useTransfers } from '../api/queries'
 import { useT, categoryLabel, formatDate, DEFAULT_TAG_COLOR, tagTextColor } from '../i18n'
 import TransactionsTable from '../components/TransactionsTable'
 import TagFilterSelect from '../components/TagFilterSelect'
 import PeriodFields, { PeriodLabel } from '../components/PeriodFields'
-import FinanceNav from '../components/FinanceNav'
+import FinanceNav, { transferLink } from '../components/FinanceNav'
+import TransferReview from '../components/TransferReview'
+import { IS_DEMO } from '../demo/config'
 import NumericInput from '../components/NumericInput'
 import Money from '../components/Money'
 import QueryFailure from '../components/QueryFailure'
 import { parseAmount } from '../utils/parseNumber'
-import { IconArrowDown, IconArrowUp, IconClose, IconTag } from '../components/icons'
-import { useDebouncedFilter, useUrlFilters } from '../hooks/useUrlFilters'
+import { IconArrowDown, IconArrowUp, IconClose, IconLink, IconTag } from '../components/icons'
+import { parseFilters, useDebouncedFilter, useUrlFilters } from '../hooks/useUrlFilters'
 import type { DateRange } from '../utils'
 
 // The full ledger opens unfiltered; the period is whatever the link or the user sets.
@@ -20,8 +23,25 @@ function openRange(): DateRange {
 }
 
 export default function TransactionsPage() {
-  const { t, lang } = useT()
+  const [params] = useSearchParams()
+  const status = params.get('transfers')
+  if (status === 'pending' || status === 'confirmed' || status === 'rejected') {
+    const id = Number(params.get('transfer_tx'))
+    const { from, to, account_id, category_id, merchant, flow, tags } = parseFilters(params, openRange())
+    return <TransferReview key={params.toString()} status={status}
+      scope={{ from, to, account_id, category_id, merchant, flow, tags }}
+      transactionId={Number.isSafeInteger(id) && id > 0 ? id : undefined} />
+  }
+  return <Ledger />
+}
+
+function Ledger() {
+  const { t, lang, formatNumber } = useT()
   const { filters, setFilters } = useUrlFilters(openRange)
+  const pending = useTransfers({ status: 'pending', limit: 1, offset: 0 }, { enabled: !IS_DEMO })
+  const pendingCount = pending.isSuccess && !pending.isFetching && pending.data.total > 0
+    ? formatNumber(pending.data.total, { decimals: 0 })
+    : undefined
 
   const EMPTY: never[] = useMemo(() => [], [])
   const accounts   = useAccounts().data   ?? EMPTY
@@ -49,6 +69,7 @@ export default function TransactionsPage() {
 
   // Overview / totals — the query key includes the filters, which prevents out-of-order responses
   const overviewParams: SummaryParams = useMemo(() => ({
+    view:        filters.view,
     from:        filters.from || undefined,
     to:          filters.to   || undefined,
     account_id:  filters.account_id,
@@ -84,6 +105,7 @@ export default function TransactionsPage() {
 
   // A range is one choice, even when both bounds are set.
   const activeFilterCount = (filters.from || filters.to ? 1 : 0)
+    + (filters.view ? 1 : 0)
     + (filters.account_id !== undefined ? 1 : 0)
     + (filters.category_id !== undefined ? 1 : 0)
     + (filters.currency ? 1 : 0)
@@ -103,9 +125,17 @@ export default function TransactionsPage() {
   return (
     <main className="tx-page ledger-page">
       <div className="tx-page-header">
-        <h1 className="tx-page-title">{t.txTitle}</h1>
-        {!filters.from && !filters.to && !filters.day && <span className="period-caption">{t.filterPresetAll}</span>}
+        <div className="dashboard-header-actions">
+          <h1 className="tx-page-title">{t.txTitle}</h1>
+          {!filters.from && !filters.to && !filters.day && <span className="period-caption">{t.filterPresetAll}</span>}
+        </div>
+        <Link className="btn-secondary transfer-link" to={transferLink(IS_DEMO ? 'confirmed' : 'pending')}
+          title={pendingCount && `${t.transfers.tabs.pending}: ${pendingCount}`}>
+          <IconLink size={16} />{t.transfers.review}
+          {pendingCount && <span className="notif-badge" aria-hidden="true">{pendingCount}</span>}
+        </Link>
       </div>
+      {pending.error && <QueryFailure message={t.transfers.pendingError} retry={pending.refetch} />}
       <FinanceNav filters={filters} />
 
       {/* ── Toolbar: search + filters toggle ─────────────────── */}
@@ -230,6 +260,10 @@ export default function TransactionsPage() {
       {/* ── Active filter chips ───────────────────────────────── */}
       {activeFilterCount > 0 && (
         <div className="tx-chips">
+          {filters.view && (
+            <FilterChip label={filters.view === 'spending' ? t.transfers.spending : t.chartCashflow}
+              onRemove={() => setFilters(f => ({ ...f, view: undefined }))} />
+          )}
           {(filters.from || filters.to) && (
             <span className="filter-chip">
               <PeriodLabel from={filters.from} to={filters.to} />
@@ -340,11 +374,11 @@ export default function TransactionsPage() {
               <Money className="tx-total-value" value={overview.net} currency={overview.currency} signed />
             </div>
             <div className="tx-total tx-total--income">
-              <span className="tx-total-label">{t.kpiTotalIncome}</span>
+              <span className="tx-total-label">{filters.view === 'cashflow' ? t.transfers.inflows : t.kpiTotalIncome}</span>
               <Money className="tx-total-value" value={overview.total_income} currency={overview.currency} />
             </div>
             <div className="tx-total tx-total--expense">
-              <span className="tx-total-label">{t.kpiTotalExpense}</span>
+              <span className="tx-total-label">{filters.view === 'cashflow' ? t.transfers.outflows : t.kpiTotalExpense}</span>
               <Money className="tx-total-value" value={overview.total_expense} currency={overview.currency} />
             </div>
           </>

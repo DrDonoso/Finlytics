@@ -1,0 +1,13 @@
+{
+  "kind": "new",
+  "icon": "wallet",
+  "link": "/transactions",
+  "en": {
+    "title": "Separate transfers between your accounts from spending",
+    "body": "The bell alerts you to new matches. In Transactions, Review transfers shows how many are pending. Confirm, dismiss or undo a match. Finances and Trends exclude confirmed transfers from spending and income. Switch to Cash flow to see all bank movements."
+  },
+  "es": {
+    "title": "Separa los traspasos entre tus cuentas del gasto",
+    "body": "La campana te avisa de nuevas coincidencias. En Transacciones, «Revisar traspasos» muestra cuántas quedan pendientes. Puedes confirmar, descartar o deshacer. Finanzas y Tendencias excluyen los traspasos confirmados de gastos e ingresos. Flujo de caja muestra todos los movimientos."
+  }
+}

@@ -41,6 +41,7 @@ const ROUTES = [
   { path: '/demo/import', money: true },
   { path: '/finances', money: true },
   { path: '/transactions', money: true },
+  { path: '/transactions?transfers=confirmed', money: true },
   { path: '/budgets', money: true },
   { path: '/analytics', money: true },
   { path: '/subscriptions', money: true },
@@ -79,7 +80,7 @@ for (const { path, money } of ROUTES) {
     await expect(page.locator('.icon-spin')).toHaveCount(0)
     await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0)
     // An unknown path would have been redirected to the dashboard by now.
-    await expect(page).toHaveURL(url => url.pathname === path)
+    await expect(page).toHaveURL(url => url.pathname + url.search === path)
     await expect(page.locator(DEGRADED)).toHaveCount(0)
     if (money) {
       await expect(page.locator('.private').filter({ hasText: '€', visible: true }).first()).toBeVisible()
@@ -155,6 +156,25 @@ async function moneyCents(amount: Locator) {
   expect(text).toContain('€')
   return Number.parseInt(text.replace(/[^\d-]/g, ''), 10)
 }
+
+test('the spending view excludes only the linked pair and opens both sides read-only', async ({ page }) => {
+  await page.goto('/finances')
+  await signIn(page)
+  const totals = page.locator('.period-values')
+  const expense = await moneyCents(totals.locator('.expense'))
+  const income = await moneyCents(totals.locator('.income'))
+  await page.getByRole('button', { name: en.chartCashflow, exact: true }).click()
+  await expect.poll(() => moneyCents(totals.locator('.expense'))).toBe(expense + 30000)
+  expect(await moneyCents(totals.locator('.income'))).toBe(income + 30000)
+  await page.getByRole('button', { name: en.transfers.spending }).click()
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.getByRole('link', { name: en.transfers.excluded(2) }).click()
+  await expect(page.locator('.transfer-card')).toHaveCount(1)
+  await expect(page.locator('.transfer-card button')).toHaveCount(0)
+  await expect(page.locator('.transfer-leg .private')).toHaveText(['-€300.00', '+€300.00'])
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await expectAccessible(page)
+})
 
 test('skipping, restarting and leaving the import walkthrough do not change Home', async ({ page }) => {
   await page.goto('/')
@@ -294,6 +314,7 @@ test('the assistant answers from the demo data', async ({ page }) => {
   const links = panel.getByRole('link', { name: 'View matching transactions' })
   await expect(links).toHaveCount(2)
   await expect(links.first()).toHaveAttribute('href', /\/transactions\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}/)
+  await expect(links.first()).toHaveAttribute('href', /view=spending/)
   await expect(links.last()).toHaveAttribute('href', /flow=expense/)
   await links.first().click()
   await expect(panel).toBeHidden()

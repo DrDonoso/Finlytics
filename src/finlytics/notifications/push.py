@@ -258,6 +258,8 @@ class Texts:
     budget_near_title: str
     budget_reached_title: str
     budget_body: str
+    transfers_title: str
+    transfers_body: str
     modelo720_exceeds_title: str
     modelo720_exceeds_body: str
     modelo720_below_title: str
@@ -286,6 +288,8 @@ TEXTS: dict[Locale, Texts] = {
         budget_near_title="Has usado el 80 % de un presupuesto",
         budget_reached_title="Has alcanzado el 100 % de un presupuesto",
         budget_body="Revisa el gasto registrado este mes en Finlytics.",
+        transfers_title="Traspasos por revisar",
+        transfers_body="Comprueba las coincidencias entre tus cuentas en Finlytics.",
         modelo720_exceeds_title="Modelo 720 (ejercicio {year}): superas el umbral",
         modelo720_exceeds_body=(
             "Tus acciones de Fidelity lo superaban a 31 de diciembre. "
@@ -321,6 +325,8 @@ TEXTS: dict[Locale, Texts] = {
         budget_near_title="You've used 80% of a budget",
         budget_reached_title="You've reached 100% of a budget",
         budget_body="Review this month's recorded spending in Finlytics.",
+        transfers_title="Transfers to review",
+        transfers_body="Check the matches between your accounts in Finlytics.",
         modelo720_exceeds_title="Modelo 720 (tax year {year}): above the threshold",
         modelo720_exceeds_body=(
             "Your Fidelity shares exceeded it on 31 December. The deadline is 31 March."
@@ -451,6 +457,8 @@ def alert_message(
     elif first.source == "budget":
         title = texts.budget_reached_title if first.type == "budget_100" else texts.budget_near_title
         body = texts.budget_body
+    elif first.source == "transfers":
+        title, body = texts.transfers_title, texts.transfers_body
     elif first.source == "modelo720":
         if first.type == "modelo720_exceeds":
             title, body = texts.modelo720_exceeds_title, texts.modelo720_exceeds_body

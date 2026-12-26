@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import partial
 from typing import Any, Literal
 
@@ -11,8 +11,10 @@ from sqlalchemy import func, nullslast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from finlytics.contracts import LedgerView
 from finlytics.db.models import Account, Category, Tag, Transaction, transaction_tags
 from finlytics.db.queries._filters import DedupCollisionError, _apply_filters
+from finlytics.db.queries.transfers import lock_ledger, refresh_amount, statuses
 from finlytics.db.queries.types import DateRange, TransactionRow, UpdatedTransactionRow
 from finlytics.db.repository import compute_dedup_hash, get_or_create_category, get_or_create_tag
 
@@ -49,6 +51,7 @@ _SORT_COLUMNS: dict[str, Any] = {
 async def get_transactions(
     session: AsyncSession,
     *,
+    view: LedgerView = "cashflow",
     from_date: date | None = None,
     to_date: date | None = None,
     account_id: int | None = None,
@@ -104,6 +107,7 @@ async def get_transactions(
     )
     base = _apply_filters(
         base,
+        view=view,
         from_date=from_date,
         to_date=to_date,
         account_id=account_id,
@@ -146,6 +150,7 @@ async def get_transactions(
         for tx_id, tname in tag_rows:
             tag_map.setdefault(tx_id, []).append(tname)
 
+    transfer_statuses = await statuses(session, tx_ids)
     items: list[TransactionRow] = [
         {
             "id": row["id"],
@@ -163,6 +168,7 @@ async def get_transactions(
             "merchant": row["merchant"],
             "detail": row["detail"],
             "is_system": bool(row["is_system"]),
+            "transfer_status": transfer_statuses.get(row["id"]),
         }
         for row in rows
     ]
@@ -193,6 +199,8 @@ async def update_transaction(
     function opens its own ``session.begin()`` scope.
     """
     async with session.begin():
+        if amount is not None:
+            await lock_ledger(session)
         # ── 1. Load transaction (with tags for return value) ─────────────────
         tx = (
             await session.execute(
@@ -214,7 +222,11 @@ async def update_transaction(
 
         # ── 3. Resolve new field values (fall back to existing if not provided)
         new_description = description if description is not None else tx.description
-        new_amount = Decimal(str(amount)) if amount is not None else tx.amount
+        new_amount = (
+            Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if amount is not None else tx.amount
+        )
+        amount_changed = new_amount != tx.amount
 
         # ── 4. Dedup hash check (before any writes — fail fast) ───────────────
         # Re-key only when the natural key moves: the edit form resends every
@@ -263,6 +275,9 @@ async def update_transaction(
         tx.amount = new_amount
         tx.category_id = category_id
         tx.dedup_hash = new_hash
+        if amount_changed and not tx.is_system:
+            await session.flush()
+            await refresh_amount(session, tx.id)
 
         # merchant: None = not provided (no change); "" = clear to NULL; str = set
         if merchant is not None:
@@ -288,4 +303,6 @@ async def update_transaction(
             "tags": [t.name for t in tx.tags],
             "merchant": tx.merchant,
             "detail": tx.detail,
+            "is_system": tx.is_system,
+            "transfer_status": (await statuses(session, [tx.id])).get(tx.id),
         }

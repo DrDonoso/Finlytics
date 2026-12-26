@@ -14,9 +14,10 @@ import re
 from datetime import date
 from typing import Literal
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, true, union_all
 
-from finlytics.db.models import Tag, Transaction, transaction_tags
+from finlytics.contracts import LedgerView
+from finlytics.db.models import Tag, Transaction, TransferPair, transaction_tags
 
 # ── Emoji helper ──────────────────────────────────────────────────────────────
 
@@ -60,18 +61,29 @@ class DedupCollisionError(Exception):
 
 # ── Private helpers ───────────────────────────────────────────────────────────
 
-def _expense_expr():
+def confirmed_transfer_ids():
+    return union_all(
+        select(TransferPair.debit_id).where(TransferPair.status == "confirmed"),
+        select(TransferPair.credit_id).where(TransferPair.status == "confirmed"),
+    )
+
+
+def _in_view(view: LedgerView):
+    return Transaction.id.not_in(confirmed_transfer_ids()) if view == "spending" else true()
+
+
+def _expense_expr(view: LedgerView = "cashflow"):
     """SUM of -amount for rows where amount < 0 (positive magnitude)."""
     return func.coalesce(
-        func.sum(case((Transaction.amount < 0, -Transaction.amount), else_=0)),
+        func.sum(case(((Transaction.amount < 0) & _in_view(view), -Transaction.amount), else_=0)),
         0,
     )
 
 
-def _income_expr():
+def _income_expr(view: LedgerView = "cashflow"):
     """SUM of amount for rows where amount > 0."""
     return func.coalesce(
-        func.sum(case((Transaction.amount > 0, Transaction.amount), else_=0)),
+        func.sum(case(((Transaction.amount > 0) & _in_view(view), Transaction.amount), else_=0)),
         0,
     )
 
@@ -92,6 +104,7 @@ def _apply_filters(
     amount_max: float | None = None,
     merchant: str | None = None,
     exclude_system: bool = True,
+    view: LedgerView = "cashflow",
 ):
     """Append WHERE clauses for the common optional filters.
 
@@ -165,6 +178,8 @@ def _apply_filters(
         if term:
             term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             stmt = stmt.where(Transaction.merchant.ilike(f"%{term}%", escape="\\"))
-    if exclude_system:
+    if view == "spending":
+        stmt = stmt.where(_in_view(view))
+    if exclude_system or view == "spending":
         stmt = stmt.where(Transaction.is_system.is_(False))
     return stmt

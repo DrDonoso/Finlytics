@@ -767,6 +767,14 @@
             },
             "title": "Transactions",
             "type": "array"
+          },
+          "transfer_decisions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BackupTransferIn"
+            },
+            "title": "Transfer Decisions",
+            "type": "array"
           }
         },
         "required": [
@@ -1275,6 +1283,35 @@
           "account"
         ],
         "title": "BackupTransactionIn",
+        "type": "object"
+      },
+      "BackupTransferIn": {
+        "properties": {
+          "credit_index": {
+            "minimum": 0.0,
+            "title": "Credit Index",
+            "type": "integer"
+          },
+          "debit_index": {
+            "minimum": 0.0,
+            "title": "Debit Index",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "debit_index",
+          "credit_index",
+          "status"
+        ],
+        "title": "BackupTransferIn",
         "type": "object"
       },
       "BalancePointOut": {
@@ -3507,6 +3544,11 @@
               }
             ],
             "title": "Summary Job Id"
+          },
+          "transfer_proposals": {
+            "default": 0,
+            "title": "Transfer Proposals",
+            "type": "integer"
           }
         },
         "required": [
@@ -5360,6 +5402,11 @@
           "currency": {
             "title": "Currency",
             "type": "string"
+          },
+          "excluded_transfers": {
+            "default": 0,
+            "title": "Excluded Transfers",
+            "type": "integer"
           },
           "net": {
             "title": "Net",
@@ -8306,6 +8353,22 @@
             "format": "date",
             "title": "Transaction Date",
             "type": "string"
+          },
+          "transfer_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "confirmed",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Status"
           }
         },
         "required": [
@@ -8416,6 +8479,163 @@
           }
         },
         "title": "TransactionUpdate",
+        "type": "object"
+      },
+      "TransferDecision": {
+        "properties": {
+          "expected_status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Expected Status",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_status",
+          "status"
+        ],
+        "title": "TransferDecision",
+        "type": "object"
+      },
+      "TransferLeg": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "transaction_date": {
+            "format": "date",
+            "title": "Transaction Date",
+            "type": "string"
+          },
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "account",
+          "transaction_date",
+          "amount",
+          "currency",
+          "description"
+        ],
+        "title": "TransferLeg",
+        "type": "object"
+      },
+      "TransferOut": {
+        "properties": {
+          "account_reference": {
+            "title": "Account Reference",
+            "type": "boolean"
+          },
+          "competing": {
+            "title": "Competing",
+            "type": "boolean"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/TransferLeg"
+          },
+          "days_apart": {
+            "title": "Days Apart",
+            "type": "integer"
+          },
+          "debit": {
+            "$ref": "#/components/schemas/TransferLeg"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "debit",
+          "credit",
+          "days_apart",
+          "account_reference",
+          "competing"
+        ],
+        "title": "TransferOut",
+        "type": "object"
+      },
+      "TransferPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TransferOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TransferPage",
+        "type": "object"
+      },
+      "TransferSaved": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "TransferSaved",
         "type": "object"
       },
       "UnreadCountOut": {
@@ -12522,6 +12742,20 @@
         "parameters": [
           {
             "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "from",
             "required": false,
             "schema": {
@@ -12646,6 +12880,20 @@
       "get": {
         "operationId": "by_category_api_summary_by_category_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "from",
@@ -12807,6 +13055,20 @@
         "parameters": [
           {
             "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "from",
             "required": false,
             "schema": {
@@ -12963,6 +13225,20 @@
       "get": {
         "operationId": "by_merchant_api_summary_by_merchant_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "from",
@@ -13124,6 +13400,20 @@
         "parameters": [
           {
             "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "from",
             "required": false,
             "schema": {
@@ -13265,6 +13555,20 @@
         "description": "Income and expense per category for a Sankey diagram.\n\nAmounts are always positive magnitudes.  Transactions without a category\nare bucketed under ``\"Other\"``.  Use ``?tag=luz&tag=agua`` to drill down\ninto multiple tags (OR semantics).",
         "operationId": "cashflow_api_summary_cashflow_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "from",
@@ -13425,6 +13729,20 @@
       "get": {
         "operationId": "overview_api_summary_overview_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "from",
@@ -13818,6 +14136,20 @@
         "parameters": [
           {
             "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "cashflow",
+              "enum": [
+                "cashflow",
+                "spending"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "from",
             "required": false,
             "schema": {
@@ -14136,6 +14468,269 @@
         "summary": "Patch Transaction",
         "tags": [
           "transactions"
+        ]
+      }
+    },
+    "/api/transfers": {
+      "get": {
+        "operationId": "list_transfers_api_transfers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "confirmed",
+                "rejected"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "transaction_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transaction Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flow",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "expense",
+                    "income"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Flow"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merchant"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Transfers",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/transfers/{pair_id}": {
+      "put": {
+        "operationId": "review_transfer_api_transfers__pair_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pair_id",
+            "required": true,
+            "schema": {
+              "title": "Pair Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Transfer",
+        "tags": [
+          "transfers"
         ]
       }
     },

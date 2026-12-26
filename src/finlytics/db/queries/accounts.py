@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from finlytics.db.models import Account, ImportRun, Transaction
+from finlytics.db.queries.transfers import lock_ledger
 from finlytics.db.queries.types import AccountRow
 
 # ── Account queries ───────────────────────────────────────────────────────────
@@ -71,6 +72,7 @@ async def delete_account(session: AsyncSession, account_id: int) -> int | None:
     does not exist.
     """
     async with session.begin():
+        await lock_ledger(session)
         account = await session.get(Account, account_id)
         if account is None:
             return None

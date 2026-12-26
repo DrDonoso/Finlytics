@@ -59,6 +59,37 @@ function pdf(name: string): File {
   return new File(['%PDF'], name, { type: 'application/pdf' })
 }
 
+it('keeps successful files on retry and links the proposals returned by the saved files', async () => {
+  const saved: string[] = []
+  const user = userEvent.setup()
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/imports/preview') return Response.json({
+      matched_account_id: 1, matched_account_name: 'Main', year_detected: true, statement_year: 2026,
+      transactions: [{
+        transaction_date: '2026-11-30', amount: -300, currency: 'EUR', description: 'Deposit',
+        category: 'Transfers', category_confidence: 1, account_ref: 'Main', tags: [], merchant: null,
+      }],
+      quality: { summary: { error_count: 0, warning_count: 0, info_count: 0, flagged_row_count: 0 }, signals: [], row_flags: [] },
+    })
+    if (url === '/api/imports/check-duplicates') return Response.json({ is_duplicate: [false, false] })
+    if (url !== '/api/imports/confirm') throw new Error('Unexpected request')
+    saved.push(JSON.parse(String(init?.body)).source_filename)
+    if (saved.length === 2) return Response.json({}, { status: 500 })
+    return Response.json({ import_run_id: saved.length, num_inserted: 1, num_duplicates: 0, transfer_proposals: 1 })
+  }))
+  render(<MemoryRouter><ImportModal accounts={[]} categories={[]} allTags={[]}
+    initialFiles={[pdf('first.pdf'), pdf('second.pdf')]} onClose={vi.fn()} onSuccess={vi.fn()} /></MemoryRouter>,
+  { wrapper: ToastProvider })
+  await user.click(await screen.findByRole('button', { name: es.modalBtnContinue }))
+  const confirm = screen.getByRole('button', { name: es.batchConfirmAllBtn(2) })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  await user.click(confirm)
+  await user.click(await screen.findByRole('button', { name: es.batchRetryFile }))
+  expect(await screen.findByText(es.transfers.newPairs(2))).toBeVisible()
+  expect(screen.getByRole('link', { name: es.transfers.review })).toHaveAttribute('href', '/transactions?transfers=pending')
+  expect(saved).toEqual(['first.pdf', 'second.pdf', 'second.pdf'])
+})
+
 it('checks overlapping files together, retries without extracting again and keeps currencies separate', async () => {
   const user = userEvent.setup()
   const preview: PreviewResponse = {

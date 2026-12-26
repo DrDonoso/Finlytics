@@ -183,3 +183,36 @@ async def test_restoring_a_backup_into_its_own_instance_inserts_nothing(sessions
     assert summary["transactions_inserted"] == 0
     assert summary["transactions_duplicates"] == len(backup["transactions"]) == 8
     assert comparable(after) == comparable(backup)
+
+
+async def test_transfer_decisions_follow_restored_rows_not_source_ids(sessions, accounts, target):
+    async with api(sessions, await owner(sessions)) as client:
+        for name, amount in (("BBVA", "-300"), ("Revolut", "300")):
+            lines = [tx(amount=Decimal(amount))]
+            if name == "Revolut":
+                lines.append(tx(amount=Decimal(amount), allow_duplicate=True))
+            response = await client.post("/api/imports/confirm", json={
+                "account_name": name, "source_filename": "sample.pdf",
+                "transactions": [line.model_dump(mode="json") for line in lines],
+            })
+            assert response.status_code == 200
+        rejected, confirmed = (await client.get("/api/transfers")).json()["items"]
+        for pair, status in ((rejected, "rejected"), (confirmed, "confirmed")):
+            response = await client.put(f"/api/transfers/{pair['id']}", json={
+                "expected_status": "pending", "status": status,
+            })
+            assert response.status_code == 200
+        backup = (await client.get("/api/backup/export")).json()
+
+    async with api(target, await owner(target)) as client:
+        await client.post("/api/accounts", json={
+            "name": "Existing", "opening_balance": 1, "opening_date": "2024-01-01",
+        })
+        for _ in range(2):
+            response = await client.post("/api/backup/import", json=backup)
+            assert response.status_code == 200, response.text
+        [item] = (await client.get("/api/transfers?status=confirmed")).json()["items"]
+        assert item["debit"]["transaction_id"] != confirmed["debit"]["transaction_id"]
+        assert item["credit"]["transaction_id"] != confirmed["credit"]["transaction_id"]
+        assert (await client.get("/api/transfers?status=rejected")).json()["total"] == 1
+        assert (await client.get("/api/transfers")).json()["total"] == 0

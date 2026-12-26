@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useOverview, useStatementReminder } from '../api/queries'
 import type { Overview, SummaryParams } from '../api/types'
-import { useT } from '../i18n'
+import { ledgerLabels, useT } from '../i18n'
 import { formatMonth, monthRange } from '../utils'
 import { computeDelta, previousCalendarMonth, savingsRate } from '../utils/comparison'
 import CardHeader from './CardHeader'
+import { transferLink } from './FinanceNav'
 import Money, { Percent } from './Money'
 import { PeriodLabel } from './PeriodFields'
 import QueryFailure from './QueryFailure'
@@ -35,8 +37,10 @@ export default function KpiCards({ overview, params, hasPrevious = true, action 
   const comparison = prior && t.dashboardComparison(formatMonth(prior.from.slice(0, 7), locale, true))
   const rate = savingsRate(overview)
   const priorRate = previous && savingsRate(previous)
-  const delta = previous?.num_transactions && overview.num_transactions
+  const delta = previous && (previous.num_transactions || previous.excluded_transfers)
+    && (overview.num_transactions || overview.excluded_transfers)
     ? computeDelta(overview.net, previous.net) : null
+  const labels = ledgerLabels(t, params.view)
   const shift = rate != null && priorRate != null ? rate - priorRate : null
   const { currency } = overview
   return (
@@ -53,10 +57,10 @@ export default function KpiCards({ overview, params, hasPrevious = true, action 
         )}
       </div>
       <dl className="period-values">
-        <div><dt>{t.legendIncome}</dt><dd><Money value={overview.total_income} className="income" currency={currency} /></dd></div>
-        <div><dt>{t.legendExpense}</dt><dd><Money value={overview.total_expense} className="expense" currency={currency} /></dd></div>
+        <div><dt>{labels.income}</dt><dd><Money value={overview.total_income} className="income" currency={currency} /></dd></div>
+        <div><dt>{labels.expense}</dt><dd><Money value={overview.total_expense} className="expense" currency={currency} /></dd></div>
         <div>
-          <dt>{t.kpiSavingsRate}</dt>
+          <dt>{params.view === 'cashflow' ? t.transfers.netShare : t.kpiSavingsRate}</dt>
           <dd>
             <Percent value={rate} />
             {shift != null && comparison && (
@@ -65,6 +69,13 @@ export default function KpiCards({ overview, params, hasPrevious = true, action 
           </dd>
         </div>
       </dl>
+      {!!overview.excluded_transfers && (
+        <p className="coverage-note">
+          <Link className="card-link" to={transferLink('confirmed', undefined, params)}>
+            {t.transfers.excluded(overview.excluded_transfers)}
+          </Link>
+        </p>
+      )}
       {partial && <p className="coverage-note" role="status">{t.dashboardPartialPeriod}</p>}
       {wholeMonth && (reminder.error || (compare && baseline.error)) && (
         <QueryFailure message={t.dashboardComparisonError} retry={reminder.error ? reminder.refetch : baseline.refetch} />

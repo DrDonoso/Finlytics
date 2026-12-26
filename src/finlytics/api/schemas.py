@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from finlytics.contracts import ExtractedTransaction  # pydantic-only, no circular dep
+from finlytics.contracts import ExtractedTransaction, TransferStatus
 from finlytics.recurring import BillingInterval
 
 # ── Tags ──────────────────────────────────────────────────────────────────────
@@ -150,6 +150,41 @@ class TransactionOut(BaseModel):
     merchant: str | None = None
     detail: str | None = None
     is_system: bool = False
+    transfer_status: TransferStatus | None = None
+
+
+class TransferLeg(BaseModel):
+    transaction_id: int
+    account: str
+    transaction_date: date
+    amount: float
+    currency: str
+    description: str
+
+
+class TransferOut(BaseModel):
+    id: int
+    status: TransferStatus
+    debit: TransferLeg
+    credit: TransferLeg
+    days_apart: int
+    account_reference: bool
+    competing: bool
+
+
+class TransferPage(BaseModel):
+    items: list[TransferOut]
+    total: int
+
+
+class TransferDecision(BaseModel):
+    expected_status: TransferStatus
+    status: TransferStatus
+
+
+class TransferSaved(BaseModel):
+    id: int
+    status: TransferStatus
 
 
 class TransactionPage(BaseModel):
@@ -180,6 +215,7 @@ class OverviewOut(BaseModel):
     total_income: float
     net: float             # total_income - total_expense
     num_transactions: int
+    excluded_transfers: int = 0
     top_category: TopCategory | None
     currency: str
 
@@ -311,6 +347,12 @@ class BackupTransactionIn(BaseModel):
     tags: list[str] = []          # tag names
 
 
+class BackupTransferIn(BaseModel):
+    debit_index: int = Field(ge=0)
+    credit_index: int = Field(ge=0)
+    status: Literal["confirmed", "rejected"]
+
+
 class BackupRuleIn(BaseModel):
     """Rule entry inside a backup document."""
     name: str
@@ -384,6 +426,7 @@ class BackupDocument(BaseModel):
     categories: list[BackupCategoryIn] = []
     tags: list[BackupTagIn] = []
     transactions: list[BackupTransactionIn] = []
+    transfer_decisions: list[BackupTransferIn] = []
     rules: list[BackupRuleIn] = []
     investments: BackupInvestmentsIn | None = None
 
@@ -415,6 +458,7 @@ class ImportResult(BaseModel):
     num_parsed: int
     num_inserted: int
     num_duplicates: int
+    transfer_proposals: int = 0
     summary_job_id: int | None = None
 
 

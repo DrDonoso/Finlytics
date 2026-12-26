@@ -9,6 +9,7 @@ import FinanceNav, { financeLink } from '../components/FinanceNav'
 import GlobalFilterBar from '../components/GlobalFilterBar'
 import ImportLauncher from '../components/ImportLauncher'
 import KpiCards from '../components/KpiCards'
+import LedgerViewSwitch from '../components/LedgerViewSwitch'
 import Money from '../components/Money'
 import QueryFailure from '../components/QueryFailure'
 import SpendingHeatmap from '../components/SpendingHeatmap'
@@ -21,7 +22,7 @@ import { defaultRange, type DateRange } from '../utils'
 
 export default function FinancesOverviewPage() {
   const { t, lang } = useT()
-  const { filters, setFilters, defaults } = useUrlFilters(defaultRange)
+  const { filters, setFilters, defaults } = useUrlFilters(defaultRange, 'spending')
   const [beforeZoom, setBeforeZoom] = useState<DateRange | null>(null)
   const accounts = useAccounts().data ?? []
   const categories = useCategories().data ?? []
@@ -30,12 +31,14 @@ export default function FinancesOverviewPage() {
   const dynamicEs = Object.fromEntries(categories.filter(c => c.name_es).map(c => [c.name, c.name_es!]))
   const { from, to, merchant, category_id, day } = filters
   const shared: SummaryParams = {
+    view: filters.view,
     from: from || undefined, to: to || undefined, account_id: filters.account_id, day,
     tags: filters.tags.length ? filters.tags : undefined, flow: filters.flow,
   }
   const params = { ...shared, merchant, category_id }
   const overview = useOverview(params)
-  const ledger = useTransactions(firstLedgerPage(filters))
+  const ledgerFilters = { ...filters, exclude_system: true }
+  const ledger = useTransactions(firstLedgerPage(ledgerFilters))
   const ledgerLabel = ledger.data && !ledger.isPlaceholderData ? t.transactionsForPeriod(ledger.data.total) : t.btnViewTransactions
   const last = !ledger.isPlaceholderData && ledger.data?.items[0]
   const currency = overview.data?.currency ?? accounts.find(a => a.id === filters.account_id)?.currency
@@ -44,7 +47,7 @@ export default function FinancesOverviewPage() {
   const byMerchant = useByMerchant({ ...shared, category_id })
   const merchantBase = useOverview({ ...shared, category_id }, { enabled: !!merchant })
   const categoryBase = useOverview({ ...shared, merchant }, { enabled: category_id != null })
-  const transactionUrl = financeLink('/transactions', filters)
+  const transactionUrl = financeLink('/transactions', ledgerFilters)
   const selected = category_id != null || merchant || day || beforeZoom
 
   function restorePeriod() {
@@ -57,6 +60,7 @@ export default function FinancesOverviewPage() {
     <main className="dashboard finances-page">
       <div className="page-heading">
         <h1>{t.navFinances}</h1>
+        <LedgerViewSwitch view={filters.view ?? 'spending'} onChange={view => setFilters(f => ({ ...f, view }))} />
         <ImportLauncher />
       </div>
       <FinanceNav filters={filters} />
@@ -66,7 +70,7 @@ export default function FinancesOverviewPage() {
           if (next.from !== from || next.to !== to) setBeforeZoom(null)
           setFilters(next)
         }}
-        onClear={() => { setFilters({ ...defaults, tags: [] }); setBeforeZoom(null) }}
+        onClear={() => { setFilters({ ...defaults, view: filters.view, tags: [] }); setBeforeZoom(null) }}
       />
       {overview.error ? (
         <QueryFailure message={t.statementSummaryError} retry={overview.refetch} />
@@ -84,7 +88,8 @@ export default function FinancesOverviewPage() {
         }}>{t.drillDownClearAll}</button>
       )}
       <div className="charts-row-category">
-        <SpendingRanking title={t.chartByCategory} currency={currency} loading={byCategory.isPending} retry={byCategory.refetch}
+        <SpendingRanking title={filters.view === 'cashflow' ? t.transfers.byCategory : t.chartByCategory}
+          cashflow={filters.view === 'cashflow'} currency={currency} loading={byCategory.isPending} retry={byCategory.refetch}
           periodExpense={(category_id == null ? overview : categoryBase).data?.total_expense}
           error={byCategory.error ? errorMessage(byCategory.error, t) : null}
           rows={(byCategory.data ?? []).map(item => ({
@@ -110,7 +115,7 @@ export default function FinancesOverviewPage() {
           }))} />
       </div>
       <SpendingHeatmap
-        globalFilters={filters}
+        globalFilters={ledgerFilters}
         currency={currency}
         onSelectPeriod={(start, end) => {
           setBeforeZoom({ from, to })
@@ -119,7 +124,7 @@ export default function FinancesOverviewPage() {
         onResetPeriod={beforeZoom ? restorePeriod : undefined}
       />
       <TransactionsTable
-        globalFilters={filters} accounts={accounts} categories={categories} allTags={tags}
+        globalFilters={ledgerFilters} accounts={accounts} categories={categories} allTags={tags}
         hideInternalFilters
         headerAction={<Link className="card-link" to={transactionUrl}>{t.btnViewTransactions} <IconArrowRight size={15} /></Link>}
       />
