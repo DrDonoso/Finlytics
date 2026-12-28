@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/DrDonoso/Finlytics/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Try the live demo
+    url: https://demo.finlytics.drdonoso.com
+    about: Explore Finlytics with synthetic data, for example to check whether a problem also happens there.

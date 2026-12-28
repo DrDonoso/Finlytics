@@ -38,6 +38,7 @@
 - [How It Works](#how-it-works)
 - [Self-Hosting](#-self-hosting)
 - [Project Status](#-project-status)
+- [Contributing](#-contributing)
 - [License](#-license)
 - [Security](#-security)
 - [Disclaimer](#️-disclaimer)
@@ -425,6 +426,14 @@ Finlytics is a **personal project** with a single-owner focus — built for one 
 - Bank import tested against BBVA monthly PDF statements.
 - AI extraction requires an OpenAI API key (or any OpenAI-compatible endpoint).
 - Investment connectors: Indexa Capital (live API) and Fidelity ESPP (CSV import).
+
+---
+
+## 🤝 Contributing
+
+Bug reports, fixes, translations and ideas are welcome.
+[CONTRIBUTING.md](./CONTRIBUTING.md) explains how to set up the project, the checks
+to run and the rules for changes.
 
 ---
 
