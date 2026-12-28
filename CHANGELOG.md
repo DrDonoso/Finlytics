@@ -4,6 +4,39 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261228.03] - 2026-12-28
+
+- [Release notes](https://github.com/TanStack/query/releases)
+- [Changelog](https://github.com/TanStack/query/blob/main/packages/react-query/CHANGELOG.md)
+- [Commits](https://github.com/TanStack/query/commits/@tanstack/react-query@5.108.8/packages/react-query)
+- [Release notes](https://github.com/remix-run/react-router/releases)
+- [Changelog](https://github.com/remix-run/react-router/blob/main/packages/react-router/CHANGELOG.md)
+- [Commits](https://github.com/remix-run/react-router/commits/react-router@8.5.5/packages/react-router)
+- [Release notes](https://github.com/microsoft/playwright/releases)
+- [Commits](https://github.com/microsoft/playwright/compare/v1.65.2...v1.66.1)
+- [Release notes](https://github.com/testing-library/user-event/releases)
+- [Changelog](https://github.com/testing-library/user-event/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/testing-library/user-event/compare/v14.6.14...v14.6.15)
+- [Release notes](https://github.com/jsdom/jsdom/releases)
+- [Commits](https://github.com/jsdom/jsdom/compare/v31.0.1...v31.3.0)
+- [Release notes](https://github.com/mswjs/msw/releases)
+- [Changelog](https://github.com/mswjs/msw/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/mswjs/msw/compare/v3.0.8...v3.0.11)
+- [Release notes](https://github.com/oxc-project/oxc/releases)
+- [Changelog](https://github.com/oxc-project/oxc/blob/main/npm/oxlint/CHANGELOG.md)
+- [Commits](https://github.com/oxc-project/oxc/commits/oxlint_v1.98.0/npm/oxlint)
+- [Release notes](https://github.com/microsoft/TypeScript/releases)
+- [Commits](https://github.com/microsoft/TypeScript/compare/v7.0.2...v7.1.2)
+- dependency-name: "@playwright/test" dependency-version: 1.66.1 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: npm-minor-patch
+- dependency-name: "@tanstack/react-query" dependency-version: 5.108.8 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: "@testing-library/user-event" dependency-version: 14.6.15 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: jsdom dependency-version: 31.3.0 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: npm-minor-patch
+- dependency-name: msw dependency-version: 3.0.11 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: oxlint dependency-version: 1.98.0 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: npm-minor-patch
+- dependency-name: react-router dependency-version: 8.5.5 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: npm-minor-patch
+- dependency-name: typescript dependency-version: 7.1.2 dependency-type: direct:development update-type: version-update:semver-minor dependency-group: npm-minor-patch
+
+
 ## [20261228] - 2026-12-28
 
 - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
