@@ -4,6 +4,17 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261228] - 2026-12-28
+
+- [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+- [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/react)
+- dependency-name: "@types/react" dependency-version: 19.3.4 dependency-type: direct:development update-type: version-update:semver-patch dependency-group: react
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/v4.39.5...v4.39.7)
+- dependency-name: github/codeql-action dependency-version: 4.39.6 dependency-type: direct:production update-type: version-update:semver-patch dependency-group: github-actions-minor-patch
+
+
 ## [20261226.03] - 2026-12-26
 
 - fix: open mortgage mode help on hover at the selector corners (#172)
