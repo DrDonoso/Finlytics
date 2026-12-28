@@ -4,6 +4,11 @@ All notable changes to Finlytics are documented here.
 
 <!-- releases -->
 
+## [20261228.04] - 2026-12-28
+
+- chore(deps): bump es-toolkit from 1.49.0 to 1.53.1 in /frontend (#176)
+
+
 ## [20261228.03] - 2026-12-28
 
 - [Release notes](https://github.com/TanStack/query/releases)
