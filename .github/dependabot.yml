@@ -3,7 +3,7 @@
 # Covers every manifest in the repo:
 #   uv              -> pyproject.toml + uv.lock
 #   npm             -> frontend/package.json + package-lock.json
-#   github-actions  -> .github/workflows/*.yml
+#   github-actions  -> .github/workflows/*.yml (commit SHAs and their version comments)
 #   docker          -> Dockerfile (python, node, nginx and the uv binary stage)
 #   docker-compose  -> docker-compose.yml, docker-compose.local.yml, docker-compose.demo.yml
 #
@@ -24,6 +24,9 @@
 #
 # Security updates ignore grouping and open-pull-requests-limit entirely, so
 # none of this delays a vulnerability fix.
+#
+# Not tracked: the postgres service image in ci.yml. Keep it, and python-version and
+# node-version there, in lockstep with docker-compose.yml and the Dockerfile by hand.
 
 version: 2
 updates:
@@ -74,6 +77,11 @@ updates:
       # a major of either one cannot install on its own (that split #77 and #78).
       vitest:
         patterns: ["vitest", "@vitest/*"]
+      # On its own because every msw update must also refresh
+      # frontend/public/mockServiceWorker.js with `npx msw init public`, which
+      # Dependabot does not run.
+      msw:
+        patterns: ["msw"]
       # Everything else — notably typescript, which is independent of vite —
       # is grouped for minor/patch only, so its majors arrive one at a time.
       npm-minor-patch:
@@ -116,6 +124,9 @@ updates:
     groups:
       docker-minor-patch:
         patterns: ["*"]
+        # A new Python version (3.14 -> 3.15) counts as minor here, but it can break
+        # the dependencies and ci.yml must follow, so it gets its own pull request.
+        exclude-patterns: ["python"]
         update-types: ["minor", "patch"]
 
   # ── Compose service images (postgres, etc.) ────────────────────────────────
@@ -130,6 +141,11 @@ updates:
     labels: ["dependencies", "docker"]
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # A PostgreSQL major cannot open the data of the previous one: installations
+      # need a dump and restore, so that upgrade is done by hand, with instructions.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
     groups:
       compose-minor-patch:
         patterns: ["*"]
