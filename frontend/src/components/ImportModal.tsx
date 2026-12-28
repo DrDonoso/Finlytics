@@ -604,8 +604,7 @@ export default function ImportModal({ accounts, categories, allTags, onClose, on
     const dbTagNames = new Set(allTags.map(tag => tag.name))
     const snapshot = fileItems
 
-    for (let i = 0; i < snapshot.length; i++) {
-      const fi = snapshot[i]
+    for (const [i, fi] of snapshot.entries()) {
       if (retryId != null && (fi.id !== retryId || fi.confirmStatus !== 'error')) continue
       if (fi.extractStatus !== 'done' || !fi.preview || !fi.rows.length) continue
 
