@@ -47,8 +47,8 @@ export default function AboutPage() {
 
         <div className="about-row">
           <span className="about-label">{t.aboutChangelog}</span>
-          <a href={`${REPO}/blob/main/CHANGELOG.md`} target="_blank" rel="noopener noreferrer" className="about-link">
-            CHANGELOG.md
+          <a href={`${REPO}/releases`} target="_blank" rel="noopener noreferrer" className="about-link">
+            GitHub Releases
           </a>
         </div>
 

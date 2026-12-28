@@ -36,12 +36,21 @@ compiles the SPA itself.
 
 ### CI/prod workflow
 
-Push to `main` → GitHub Actions runs `docker-deploy.yml` → builds `drdonoso/finlytics`
-(default target) and `drdonoso/finlytics-demo` (`--target demo`) on the same CalVer tag.
+Push to `main` → GitHub Actions runs `docker-deploy.yml` → the whole of `ci.yml` runs on that
+commit and, only if it passes, `drdonoso/finlytics` (default target) and
+`drdonoso/finlytics-demo` (`--target demo`) are built and published on the same CalVer tag,
+with a GitHub release.
 The `IMAGE_TAG` / `BUILD_DATE` build args are injected there and surfaced by
 `GET /api/version` (shown on the About page).
 
 > **Rule:** Never add a "build frontend" step to the CI workflow. The `Dockerfile` handles it.
+
+> **Rule:** `main` only takes pull requests whose `application` check passes. That job of
+> `ci.yml` gathers the others, so a new CI job must be added to its `needs`. Workflows never
+> push to `main`.
+
+> **Rule:** Pin every action to a commit SHA with its version in a comment. Dependabot updates
+> both.
 
 ---
 
@@ -354,7 +363,8 @@ since it is what a user's "read" state refers to.
 - `WhatsNewLayout` wraps both route trees; the sidebar button opens every note. The demo handler
   answers with all ids as seen, so the demo never opens the dialog.
 - Releases: `scripts/release_notes.py` lists the notes added since the previous tag, and
-  `docker-deploy.yml` puts them in a "What's new" section above the commit-derived notes.
+  `docker-deploy.yml` puts them in a "What's new" section above GitHub's list of merged pull
+  requests. There is no changelog to update: `CHANGELOG.md` is closed.
 ## Auth sessions
 
 The session is a JWT in an HttpOnly cookie, and it is revocable. Each token carries a `jti`
