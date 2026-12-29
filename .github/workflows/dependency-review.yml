@@ -4,34 +4,31 @@
 # Complements Dependabot: Dependabot tells you about vulnerabilities already in
 # the repo, this stops new ones from getting in. Free on public repositories.
 
-name: Dependency Review
+name: Dependency review
 
 on:
   pull_request:
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
+
+# A new push to a pull request cancels the review of its previous commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   dependency-review:
     name: Review dependency changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Free on public repos; needs GitHub Advanced Security on private ones.
-    # Skip rather than fail while the repo is still private.
-    if: ${{ !github.event.repository.private }}
-
     permissions:
       contents: read
       pull-requests: write   # to post the summary comment
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
       - name: Dependency review
-        uses: actions/dependency-review-action@v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           # Fail the PR on moderate or worse. Existing findings are unaffected —
           # this only looks at what the PR adds.

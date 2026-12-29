@@ -1,6 +1,8 @@
 # Changelog
 
-All notable changes to Finlytics are documented here.
+> **This file is closed.** Since the end of December 2026, new versions are described only in
+> [GitHub Releases](https://github.com/DrDonoso/Finlytics/releases), which also has every version
+> listed here.
 
 <!-- releases -->
 

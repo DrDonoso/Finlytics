@@ -60,7 +60,7 @@ test = [
 Homepage = "https://github.com/DrDonoso/Finlytics"
 Repository = "https://github.com/DrDonoso/Finlytics"
 Issues = "https://github.com/DrDonoso/Finlytics/issues"
-Changelog = "https://github.com/DrDonoso/Finlytics/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/DrDonoso/Finlytics/releases"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
