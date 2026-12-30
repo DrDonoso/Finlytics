@@ -6,7 +6,8 @@ FROM node:26-alpine AS frontend-deps
 WORKDIR /frontend
 
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+# Keep npm's downloaded tarballs out of the exported node_modules layer.
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 
 # ─── Stage 2a: Production SPA ────────────────────────────────────────────────
@@ -40,7 +41,7 @@ RUN grep -rq "mockServiceWorker" dist-demo/assets/ || { \
 # ─── Stage 3: Demo runtime — `docker build --target demo` ────────────────────
 # Static nginx image for the public demo: no Python, no API, no database.
 # Kept OUT of the default target on purpose; see the note on the last stage.
-FROM nginx:alpine AS demo
+FROM nginx:alpine-slim AS demo
 
 COPY nginx.demo.conf /etc/nginx/conf.d/default.conf
 COPY --from=demo-builder /frontend/dist-demo /usr/share/nginx/html
@@ -93,10 +94,13 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH"
 
-# Dependencies only, so this layer re-runs when the lock changes, not on code edits.
+# Trim only the test suites bundled with yfinance's NumPy and pandas dependencies
+# before this layer is saved. Keep their testing APIs and all runtime bytecode.
 COPY pyproject.toml uv.lock ./
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
-    uv sync --locked --no-dev --no-install-project
+    uv sync --locked --no-dev --no-install-project && \
+    packages="$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')" && \
+    find "$packages/numpy" "$packages/pandas" -type d -name tests -prune -exec rm -r -- {} +
 
 # Create writable dir for uploads BEFORE copying source,
 # so this layer stays cached when only the app code changes.
@@ -104,10 +108,12 @@ RUN mkdir -p /app/data/uploads && chown -R app:app /app/data
 
 # The project itself, as a regular (non-editable) install. README.md and LICENSE
 # are referenced by the [project] readme / license-files metadata.
-# These are the only layers that change on a normal code update.
+# setuptools writes egg-info under src and stages a second copy under build.
+# Both mounts are disposable; only the installed package needs to persist.
 COPY README.md LICENSE ./
-COPY src/ ./src/
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=src,target=/app/src,rw \
+    --mount=type=tmpfs,target=/app/build \
     uv sync --locked --no-dev --no-editable
 
 # Copy migration + seed artefacts (needed by the entrypoint)

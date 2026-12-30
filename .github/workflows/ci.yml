@@ -263,8 +263,9 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Deliberately the default target of the full multi-stage Dockerfile —
-      # the same image CI/prod publishes, not the `demo` target.
+      # Only main exports: a PR's merge-ref cache is invisible to publish and
+      # competes with main for space. Each target needs its own BuildKit index.
+      # Deliberately build the default target, as a plain `docker build .` does.
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -272,8 +273,55 @@ jobs:
           push: false
           load: true
           tags: drdonoso/finlytics:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: |
+            type=gha,scope=finlytics
+            type=registry,ref=drdonoso/finlytics:latest
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=finlytics,mode=max' || '' }}
+
+      # Reuse the same builder and npm ci layer before handing off to publish.
+      - name: Build demo image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: demo
+          push: false
+          load: true
+          tags: drdonoso/finlytics-demo:ci
+          cache-from: |
+            type=gha,scope=finlytics-demo
+            type=registry,ref=drdonoso/finlytics-demo:latest
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=finlytics-demo,mode=max' || '' }}
+
+      - name: Report local image sizes
+        run: |
+          docker image inspect --format '{{index .RepoTags 0}}: {{.Size}} bytes' \
+            drdonoso/finlytics:ci drdonoso/finlytics-demo:ci
+
+      # The normal boot path never imports yfinance or its numerical dependencies.
+      - name: Exercise the market data fallback offline
+        run: |
+          docker run --rm --pull=never --network none -i --entrypoint python drdonoso/finlytics:ci - <<'PY'
+          from datetime import date
+          from unittest.mock import patch
+          import pandas as pd
+          from finlytics.investments.market_data import _fetch_yfinance_sync
+
+          with patch("yfinance.Ticker") as ticker:
+              ticker.return_value.history.return_value = pd.DataFrame(
+                  {"Close": [1.5]}, index=pd.to_datetime(["2024-01-02"])
+              )
+              assert _fetch_yfinance_sync("MSFT", None) == [{"date": date(2024, 1, 2), "close": 1.5}]
+          PY
+
+      - name: Smoke test the demo image
+        run: |
+          set -euo pipefail
+          demo=$(docker run -d --rm --pull=never -p 127.0.0.1:7778:7778 drdonoso/finlytics-demo:ci)
+          trap 'docker stop "$demo"' EXIT
+          url=http://127.0.0.1:7778
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors "$url/analytics" | grep -qi '<div id="root">'
+          docker exec "$demo" wget -qO- "$url/healthz" | grep -qx ok
+          curl -fsS --compressed "$url/mockServiceWorker.js" | cmp - frontend/public/mockServiceWorker.js
 
       - name: Start the stack
         run: |

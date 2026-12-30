@@ -107,6 +107,8 @@ jobs:
       id: build_date
       run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
+    # CI already exported both targets to separate GHA scopes on this commit.
+    # Keep inline caches for the next cold build, without exporting to GHA again.
     - name: Build and push Docker image
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
@@ -114,11 +116,9 @@ jobs:
         push: true
         provenance: false
         cache-from: |
-          type=gha
+          type=gha,scope=finlytics
           type=registry,ref=drdonoso/finlytics:latest
-        cache-to: |
-          type=gha,mode=max
-          type=inline
+        cache-to: type=inline
         tags: |
           drdonoso/finlytics:latest
           drdonoso/finlytics:${{ steps.calver.outputs.version }}
@@ -139,11 +139,9 @@ jobs:
         push: true
         provenance: false
         cache-from: |
-          type=gha
+          type=gha,scope=finlytics-demo
           type=registry,ref=drdonoso/finlytics-demo:latest
-        cache-to: |
-          type=gha,mode=max
-          type=inline
+        cache-to: type=inline
         tags: |
           drdonoso/finlytics-demo:latest
           drdonoso/finlytics-demo:${{ steps.calver.outputs.version }}

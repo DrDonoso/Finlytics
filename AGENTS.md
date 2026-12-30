@@ -10,7 +10,7 @@ Dockerfile without evidence that the main one fails.
 | Target | Produces | Used by |
 |--------|----------|---------|
 | `base` *(default)* | `node:26-alpine` compiles the SPA, `python:3.14-slim` installs `uv.lock` with uv and serves API + SPA. | CI/prod — `docker-compose.yml`, `docker-compose.local.yml` |
-| `demo` | The same SPA built with `VITE_DEMO=1`, served by `nginx:alpine`. No Python, no API, no database. | Public demo — `docker-compose.demo.yml` |
+| `demo` | The same SPA built with `VITE_DEMO=1`, served by `nginx:alpine-slim`. No Python, no API, no database. | Public demo — `docker-compose.demo.yml` |
 
 ```
 frontend-deps  (npm ci)            ← shared layer, runs once
@@ -42,6 +42,13 @@ commit and, only if it passes, `drdonoso/finlytics` (default target) and
 with a GitHub release.
 The `IMAGE_TAG` / `BUILD_DATE` build args are injected there and surfaced by
 `GET /api/version` (shown on the About page).
+
+The `image` job builds and smoke-tests both targets on one builder. Only CI on
+`main` exports to the `finlytics` and `finlytics-demo` GitHub Actions cache scopes.
+Keep the scopes separate: the last build would otherwise replace the other
+target's cache index. `publish` reads those caches and exports only inline cache
+metadata to Docker Hub. Keep release arguments after the filesystem layers so
+adding the version does not invalidate the work done in CI.
 
 > **Rule:** Never add a "build frontend" step to the CI workflow. The `Dockerfile` handles it.
 
