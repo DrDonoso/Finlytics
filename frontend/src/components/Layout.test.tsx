@@ -5,7 +5,8 @@
  * failing investments connection keeps its link and flags it instead.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -17,6 +18,8 @@ import { ThemeProvider } from '../contexts/ThemeContext'
 import { handlers } from '../demo/handlers'
 import { COMPACT_NAV_QUERY } from '../hooks/useMediaQuery'
 import { LanguageProvider } from '../i18n'
+import AppearancePage from '../pages/AppearancePage'
+import { WhatsNewLayout } from '../whatsNew/WhatsNewLayout'
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -35,6 +38,7 @@ let realMatchMedia: typeof window.matchMedia
 beforeEach(() => { realMatchMedia = window.matchMedia })
 afterEach(() => {
   window.matchMedia = realMatchMedia
+  localStorage.removeItem('finlytics_lang')
   server.resetHandlers()
 })
 
@@ -58,9 +62,12 @@ function renderShell(path = '/') {
         <LanguageProvider>
           <MemoryRouter initialEntries={[path]}>
             <Routes>
-              <Route path="/" element={<Layout />}>
-                <Route index element={<p>home</p>} />
-                <Route path="*" element={<p>page</p>} />
+              <Route element={<WhatsNewLayout />}>
+                <Route path="/" element={<Layout />}>
+                  <Route index element={<p>home</p>} />
+                  <Route path="settings/appearance" element={<AppearancePage />} />
+                  <Route path="*" element={<p>page</p>} />
+                </Route>
               </Route>
             </Routes>
           </MemoryRouter>
@@ -71,6 +78,54 @@ function renderShell(path = '/') {
   const sidebar = view.container.querySelector<HTMLElement>('aside#app-sidebar')!
   return { ...view, sidebar }
 }
+
+describe('the signed-in footer', () => {
+  it('keeps the installed version on the button and opens the history with the available release', async () => {
+    let requests = 0
+    server.use(http.get('/api/version', () => {
+      requests++
+      return HttpResponse.json({
+        version: '0.1.0', image_tag: '20260716', built_at: null, latest_version: '20260716.02', update_status: 'available',
+      })
+    }))
+    const { sidebar } = renderShell()
+    const button = await within(sidebar).findByRole('button', {
+      name: "Version 20260716 · Available: 20260716.02 · See what's new",
+    })
+    expect(button).toHaveTextContent(/^Version 20260716$/)
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(button.querySelector('.wn-version-dot')).toHaveAttribute('data-state', 'available')
+    await userEvent.click(button)
+    const dialog = await screen.findByRole('dialog', { name: "What's new" })
+    expect(dialog).toHaveTextContent('Version 20260716 · Available: 20260716.02')
+    expect(dialog).toHaveTextContent('Everything that has come to Finlytics')
+    expect(requests).toBe(1)
+  })
+
+  it.each([
+    [null, 'local', '0.1.0 (local) · Local build, not checked for updates'],
+    ['20260716', 'unknown', '20260716 · Could not check the latest version'],
+  ] as const)('keeps the history available for a %s image without a comparison', async (tag, status, text) => {
+    server.use(http.get('/api/version', () => HttpResponse.json({
+      version: '0.1.0', image_tag: tag, built_at: null, latest_version: null, update_status: status,
+    })))
+    renderShell()
+    const button = await screen.findByRole('button', { name: `Version ${text} · See what's new` })
+    expect(button.querySelector('.wn-version-dot')).toHaveAttribute('data-state', status)
+    await userEvent.click(button)
+    expect(await screen.findByRole('dialog')).toHaveTextContent(text)
+  })
+
+  it('changes and remembers the language from Appearance instead of the sidebar', async () => {
+    const { sidebar } = renderShell('/settings/appearance')
+    expect(within(sidebar).queryByRole('button', { name: /Language:/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Language: English' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Español' }))
+    expect(screen.getByRole('button', { name: 'Idioma: Español' })).toHaveFocus()
+    expect(within(sidebar).getByRole('link', { name: 'Apariencia e idioma' })).toHaveAttribute('aria-current', 'page')
+    expect(localStorage.getItem('finlytics_lang')).toBe('es')
+  })
+})
 
 describe('the mobile drawer', () => {
   it('closes once a link lands on another page', async () => {

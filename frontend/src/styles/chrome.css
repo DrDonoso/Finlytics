@@ -37,8 +37,7 @@
   font-family: inherit;
 }
 .toast-close:hover { color: var(--text); }
-/* ─── Language selector ──────────────────────────────────────────────────
-   Sits in the sidebar footer, so the menu opens UPWARD. */
+/* ─── Language selector ────────────────────────────────────────────────── */
 .lang-select {
   position: relative;
 }
@@ -93,7 +92,7 @@
 
 .lang-select-menu {
   position: absolute;
-  bottom: calc(100% + 6px);
+  top: calc(100% + var(--space-1));
   left: 0;
   right: 0;
   z-index: 30;
@@ -142,6 +141,7 @@
   border-top: 1px solid var(--border);
 }
 .auth-lang .lang-select { width: 170px; }
+.auth-lang .lang-select-menu { top: auto; bottom: calc(100% + 6px); }
 
 /* ─── Header right zone (user + logout + lang) ───────────────────────── */
 .header-right {

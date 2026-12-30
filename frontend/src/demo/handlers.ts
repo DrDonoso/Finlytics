@@ -17,6 +17,7 @@ import type { Filters } from './store'
 import * as store from './store'
 import { answerFor } from './assistantAnswers'
 import { DEMO_PASSWORD, DEMO_USERNAME } from './config'
+import { todayIso } from '../utils/dates'
 import { NOTES } from '../whatsNew/notes'
 
 // ─── Query-string helpers ─────────────────────────────────────────────────────
@@ -387,6 +388,8 @@ const mortgage = [
 
 // ─── Misc ─────────────────────────────────────────────────────────────────────
 
+const DEMO_IMAGE_TAG = todayIso().replace(/-/g, '')
+
 const misc = [
   // Nothing to catch up on: the dialog would sit over every demo screen.
   http.get('/api/whats-new', () => HttpResponse.json({ seen: NOTES.map((note) => note.id).sort() })),
@@ -396,8 +399,10 @@ const misc = [
   }),
   http.get('/api/version', () => HttpResponse.json({
     version: __APP_VERSION__,
-    image_tag: 'demo',
+    image_tag: DEMO_IMAGE_TAG,
     built_at: null,
+    latest_version: DEMO_IMAGE_TAG,
+    update_status: 'current',
   })),
 ]
 

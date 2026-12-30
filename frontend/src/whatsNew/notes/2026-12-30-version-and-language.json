@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "icon": "sparkles",
+  "link": "/settings/appearance",
+  "es": {
+    "title": "Consulta la versión y las novedades al pie del menú",
+    "body": "Pulsa la versión para ver las novedades. El punto verde indica que estás al día, el naranja que hay una actualización y el gris que aún no se ha podido comprobar. El idioma se cambia en Ajustes → Aplicación → Apariencia e idioma."
+  },
+  "en": {
+    "title": "Find your version and what's new at the bottom of the menu",
+    "body": "Select the version to see what's new. Green means you're up to date, orange means an update is available, and grey means the status isn't known yet. Change your language in Settings → App → Appearance and language."
+  }
+}

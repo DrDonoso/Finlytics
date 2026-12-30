@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useT } from '../i18n'
 import { usePrivacy } from '../contexts/PrivacyContext'
 import { IconSun, IconMoon, IconMonitor, IconEye, IconEyeOff } from '../components/icons'
+import LanguageSelect from '../components/LanguageSelect'
 import Money from '../components/Money'
 
 export default function AppearancePage() {
@@ -28,6 +29,11 @@ export default function AppearancePage() {
   return (
     <div className="card settings-card">
       <h2 className="settings-section-title">{t.settingsAppearanceTitle}</h2>
+      <div className="appearance-section">
+        <p className="appearance-label">{t.langSelectLabel}</p>
+        <LanguageSelect />
+      </div>
+
       <div className="appearance-section">
         <p className="appearance-label">{t.settingsThemeLabel}</p>
         <div className="theme-segmented">

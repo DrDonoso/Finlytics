@@ -8787,6 +8787,27 @@
             ],
             "title": "Image Tag"
           },
+          "latest_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version"
+          },
+          "update_status": {
+            "enum": [
+              "current",
+              "available",
+              "local",
+              "unknown"
+            ],
+            "title": "Update Status",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -8795,7 +8816,9 @@
         "required": [
           "version",
           "image_tag",
-          "built_at"
+          "built_at",
+          "latest_version",
+          "update_status"
         ],
         "title": "VersionOut",
         "type": "object"
@@ -14757,7 +14780,7 @@
     },
     "/api/version": {
       "get": {
-        "description": "Return app version and optional build metadata (auth-gated).",
+        "description": "Return build metadata and whether a newer stable image is available.",
         "operationId": "get_version_api_version_get",
         "responses": {
           "200": {

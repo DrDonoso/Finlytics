@@ -543,11 +543,17 @@ export function useImportSummaries(): UseQueryResult<ImportSummaryJob[]> {
   })
 }
 
-export function useAppVersion(): UseQueryResult<AppVersion> {
+const VERSION_CHECK_MS = 60 * 60_000
+
+/** Only the sidebar polls. About and the notes dialog observe the same cache. */
+export function useAppVersion(options?: { poll: boolean }): UseQueryResult<AppVersion> {
   return useQuery({
     queryKey: queryKeys.appVersion,
     queryFn: getAppVersion,
-    staleTime: CATALOG_STALE_MS,
+    staleTime: VERSION_CHECK_MS,
+    refetchInterval: options?.poll ? VERSION_CHECK_MS : false,
+    refetchOnWindowFocus: true,
+    retry: false,
   })
 }
 

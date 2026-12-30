@@ -9,18 +9,18 @@ import { LIKELY_NEXT, prefetch } from '../routePrefetch'
 import AssistantLauncher from './AssistantLauncher'
 import AssistantPanel from './AssistantPanel'
 import NotificationBell from './NotificationBell'
-import LanguageSelect from './LanguageSelect'
 import PrivacyToggle from './PrivacyToggle'
 import PageLoading from './PageLoading'
 import RouteErrorBoundary from './RouteErrorBoundary'
 import { BrandMark } from './Brand'
+import { VersionLabel } from '../whatsNew/VersionLabel'
 import { useWhatsNewMenu } from '../whatsNew/WhatsNewLayout'
 import { IS_DEMO } from '../demo/config'
 import { useIsCompactNav } from '../hooks/useMediaQuery'
 import {
   IconMenu, IconHome, IconWallet, IconReceipt, IconChartLine, IconFileText,
   IconTrendingUp, IconSettings, IconChevronDown, IconUser, IconLogout,
-  IconBuilding, IconAlert, IconSparkles, IconCalendar, IconChartPie,
+  IconBuilding, IconAlert, IconCalendar, IconChartPie,
 } from './icons'
 
 const LS_COLLAPSED = 'finlytics_sidebar_collapsed'
@@ -416,7 +416,7 @@ export default function Layout() {
           </div>
         </nav>
 
-        {/* Footer: user + logout + lang */}
+        {/* Sidebar footer */}
         <div className="sidebar-footer">
           {username && (
             <div className="sidebar-user">
@@ -435,16 +435,13 @@ export default function Layout() {
             </div>
           )}
           {whatsNew && (
-            <button
-              className="sidebar-whats-new"
-              onClick={() => { setMobileOpen(false); whatsNew.openAll() }}
-              type="button"
-            >
-              <IconSparkles size={15} />
-              {t.whatsNewTitle}
-            </button>
+            <VersionLabel onOpen={() => {
+              // The dialog must return focus to More, not the now-inert drawer.
+              drawerButton.current?.focus({ preventScroll: true })
+              setMobileOpen(false)
+              whatsNew.openAll()
+            }} />
           )}
-          <LanguageSelect />
         </div>
       </aside>
 

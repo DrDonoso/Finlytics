@@ -672,8 +672,7 @@ export async function getOverviewMonths(): Promise<SummaryMonths> {
   return apiFetch<SummaryMonths>(buildUrl('/api/summary/months'))
 }
 
-/** GET /api/version → { version, commit, built_at }.
- *  Fails silently — callers fall back to the frontend build version. */
+/** GET /api/version → installed build and the server's latest release check. */
 export async function getAppVersion(): Promise<AppVersion> {
   return apiFetch<AppVersion>('/api/version')
 }

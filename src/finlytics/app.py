@@ -26,7 +26,7 @@ Route layout:
   GET  /api/statements/months               — months with ≥1 transaction (DESC)
   DELETE /api/statements/month?year&month   — hard-delete a month's transactions
   POST /api/imports       — upload statement → parse → LLM extract → persist
-  GET  /api/version       — app version + optional build metadata (PROTECTED)
+  GET  /api/version       — build metadata and update status (PROTECTED)
   /api/notifications      — notification list, badge count, read/dismiss
   /api/push               — devices that receive push notifications, test send
   /api/assistant          — finance chat assistant (SSE streaming, read-only tools)

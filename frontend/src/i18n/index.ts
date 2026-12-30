@@ -865,6 +865,12 @@ export interface Dict {
   settingsSubAbout: string
   aboutTitle: string
   aboutVersion: string
+  versionLocal: (version: string) => string
+  versionChecking: string
+  versionCurrent: string
+  versionAvailable: (tag: string) => string
+  versionNotCompared: string
+  versionUnknown: string
   aboutBuiltAt: string
   aboutRepository: string
   aboutReportIssue: string
@@ -872,6 +878,7 @@ export interface Dict {
   aboutLicense: string
   // ── What's new ─────────────────────────────────────────────────────────────
   whatsNewTitle: string
+  whatsNewOpen: string
   whatsNewIntro: string
   whatsNewAllIntro: string
   whatsNewEmpty: string

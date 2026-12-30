@@ -42,7 +42,7 @@ src/
 │   ├── queries.ts            # Shared read hooks and cache keys
 │   └── mock.ts               # Realistic demo data (BBVA + Indexa + Fidelity, May–June 2026)
 ├── components/
-│   ├── Layout.tsx            # Main app shell (nav, sidebar — Inicio/Finanzas/Inversiones/Ajustes)
+│   ├── Layout.tsx            # Main app shell, mobile drawer and sidebar version button
 │   ├── SettingsLayout.tsx    # Shared layout for settings sub-pages
 │   ├── GlobalFilterBar.tsx   # Collapsible filters with removable selections
 │   ├── PeriodFields.tsx      # Date presets, range fields and period label
@@ -97,6 +97,7 @@ src/
 │   ├── AppearancePage.tsx    # Theme & language preferences
 │   ├── BackupPage.tsx        # Export/import backup
 │   └── AboutPage.tsx         # App version (CalVer), build date, repo/issues/changelog, MIT license
+├── whatsNew/                 # Release notes, read state and the version/update indicator
 └── utils/
     ├── utils.ts              # Date range helpers (defaultRange, currentMonthRange)
     └── comparison.ts         # previousCalendarMonth helper

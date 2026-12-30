@@ -360,8 +360,12 @@ since it is what a user's "read" state refers to.
 - Read state is `users.whats_new_seen` (JSON). `GET /api/whats-new` returns it; `NULL` means
   nothing was ever recorded, so a new user's first visit marks every note as read without
   showing a dialog. `POST /api/whats-new/seen` merges ids under a row lock and keeps the newest 1000.
-- `WhatsNewLayout` wraps both route trees; the sidebar button opens every note. The demo handler
-  answers with all ids as seen, so the demo never opens the dialog.
+- `WhatsNewLayout` wraps both route trees. The version button at the bottom of the sidebar opens
+  every note. Its dot reports update status, not unread notes. The demo simulates a current
+  image and returns all ids as seen so the dialog opens only on request.
+- Only the sidebar polls `GET /api/version` hourly while visible. The dialog and About share
+  its query. `releases.py` compares the image tag, not the package version, against the latest
+  stable GitHub release, caching per process. Local builds skip GitHub; failed checks are unknown.
 - Releases: `scripts/release_notes.py` lists the notes added since the previous tag, and
   `docker-deploy.yml` puts them in a "What's new" section above GitHub's list of merged pull
   requests. There is no changelog to update: `CHANGELOG.md` is closed.

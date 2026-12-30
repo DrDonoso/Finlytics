@@ -14,6 +14,9 @@ let seen: string[] | null = null
 let posts: string[][] = []
 
 const server = setupServer(
+  http.get('/api/version', () => HttpResponse.json({
+    version: '0.1.0', image_tag: '20260716', built_at: null, latest_version: '20260716', update_status: 'current',
+  })),
   http.get('/api/whats-new', () => HttpResponse.json({ seen })),
   http.post('/api/whats-new/seen', async ({ request }) => {
     const { ids } = (await request.json()) as { ids: string[] }
@@ -55,6 +58,7 @@ describe('WhatsNew', () => {
     renderNews()
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(byKind(NOTES)[0].en.title)
+    expect(await screen.findByText('Version 20260716 · Up to date')).toBeInTheDocument()
     expect(posts).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Got it!' }))
     await waitFor(() => expect(posts).toEqual([ALL_IDS]))

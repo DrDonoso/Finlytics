@@ -1,12 +1,14 @@
 """Version / about endpoint.
 
-GET /api/version  — protected; returns app version + optional build metadata.
+GET /api/version  — protected; returns app version, build metadata and update status.
 
 Fields
 ------
 version   : str       — from importlib.metadata (installed package) or pyproject.toml fallback.
 image_tag : str|null  — injected via FINLYTICS_IMAGE_TAG env var at deploy time (CalVer); null otherwise.
 built_at  : str|null  — injected via FINLYTICS_BUILD_DATE env var at deploy time; null otherwise.
+latest_version : str|null — latest stable GitHub tag when the comparison succeeded.
+update_status  : str      — current, available, local or unknown.
 """
 
 from __future__ import annotations
@@ -19,7 +21,10 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from finlytics.releases import ReleaseChecker, UpdateStatus
+
 router = APIRouter(prefix="/version", tags=["version"])
+_releases = ReleaseChecker()
 
 
 def _read_version() -> str:
@@ -49,13 +54,19 @@ class VersionOut(BaseModel):
     version: str
     image_tag: str | None
     built_at: str | None
+    latest_version: str | None
+    update_status: UpdateStatus
 
 
 @router.get("", response_model=VersionOut)
 async def get_version() -> VersionOut:
-    """Return app version and optional build metadata (auth-gated)."""
+    """Return build metadata and whether a newer stable image is available."""
+    image_tag = os.environ.get("FINLYTICS_IMAGE_TAG") or None
+    status, latest = await _releases.check(image_tag)
     return VersionOut(
         version=_read_version(),
-        image_tag=os.environ.get("FINLYTICS_IMAGE_TAG") or None,
+        image_tag=image_tag,
         built_at=os.environ.get("FINLYTICS_BUILD_DATE") or None,
+        latest_version=latest,
+        update_status=status,
     )

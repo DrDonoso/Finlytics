@@ -245,6 +245,8 @@
   gap: 12px;
 }
 .appearance-section + .appearance-section { margin-top: 24px; }
+.appearance-section .lang-select { width: min(100%, 15rem); }
+.appearance-section .lang-select-trigger { height: calc(2 * var(--space-6)); }
 .appearance-label {
   font-size: var(--text-base);
   font-weight: 600;
