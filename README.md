@@ -248,11 +248,15 @@ A slide-out chat panel, reachable from every page, that answers natural-language
 
 ### 🆕 What's new
 
-Each release's user-visible changes appear once in a dialog the next time you open the app, and stay available from the sidebar. Notes are JSON files in `frontend/src/whatsNew/notes/` and also feed the GitHub release text.
+New notes appear once when you open Finlytics after an update. Select **Version** at the bottom of the sidebar (under **More** on mobile) to see the full history and the update status. A green dot means you're up to date, orange means a newer release is available, and grey means the check is pending or unavailable. The dot isn't an unread indicator.
+
+While the app is open and visible, it checks at sign-in and hourly. The server compares the installed image tag with the latest stable GitHub release, without sending your version or financial data. Local builds and the public demo don't contact GitHub. Finlytics never installs updates for you.
+
+Notes are JSON files in `frontend/src/whatsNew/notes/` and also feed the GitHub release text.
 
 ### 🗂️ Management
 
-Categories, tags and accounts are editable from Settings, along with the connectors, a full JSON export/import of the whole dataset, and an About page showing the running image tag. The UI is bilingual (Spanish / English) with light, dark and system themes, behind single-user authentication with per-IP login throttling.
+Categories, tags and accounts are editable from Settings, along with the connectors, a full JSON export/import of the whole dataset, and an About page showing the running image tag. Choose Spanish or English at sign-in or under **Settings → App → Appearance and language**, alongside the light, dark and system themes. The browser remembers your choice. Sign-in uses single-user authentication with per-IP login throttling.
 
 ---
 

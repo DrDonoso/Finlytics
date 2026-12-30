@@ -829,6 +829,8 @@ export interface AppVersion {
   version: string
   image_tag: string | null
   built_at: string | null
+  latest_version: string | null
+  update_status: 'current' | 'available' | 'local' | 'unknown'
 }
 
 // ─── Combined investments overview ────────────────────────────────────────────

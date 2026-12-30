@@ -5,6 +5,7 @@ import Modal from '../components/Modal'
 import { useT } from '../i18n'
 import { renderNoteIcon } from './icons'
 import { byMonth, type Note } from './notes'
+import { VersionLabel } from './VersionLabel'
 
 /** News shown before «Show N more». */
 export const NEWS_SHOWN = 6
@@ -58,7 +59,10 @@ function Frame({ onClose, children, footer }: FrameProps) {
   return (
     <Modal onDismiss={onClose} labelledBy="whats-new-title" className="wn-modal">
       <div className="modal-header">
-        <span className="modal-title" id="whats-new-title">{t.whatsNewTitle}</span>
+        <div>
+          <span className="modal-title" id="whats-new-title">{t.whatsNewTitle}</span>
+          <VersionLabel />
+        </div>
         <button className="modal-close" type="button" aria-label={t.modalClose} onClick={onClose}>
           <IconClose size={16} />
         </button>

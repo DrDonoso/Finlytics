@@ -99,7 +99,9 @@ vi.mock('../api/client', () => {
     createMortgagePrepayment: vi.fn(),
     deleteMortgagePrepayment: vi.fn(),
     simulateMortgagePrepayment: vi.fn(),
-    getAppVersion: empty({ version: '0.1.0', commit: null, built_at: null }),
+    getAppVersion: empty({
+      version: '0.1.0', image_tag: null, built_at: null, latest_version: null, update_status: 'local',
+    }),
     getNotifications: empty([]),
     getUnreadCount: empty({ count: 0 }),
     getNotificationChannels: empty([]),

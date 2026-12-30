@@ -5,14 +5,7 @@ import { IconGlobe, IconChevronDown, IconCheck } from './icons'
 
 const LANGS: readonly Lang[] = ['es', 'en']
 
-/** Language selector for the sidebar footer.
- *
- * Replaces a pair of ES / EN toggle buttons: those showed opaque codes and made
- * the list grow sideways with every new language. This shows the current
- * language by its native name and opens a menu on demand.
- *
- * Opens upward because it sits at the bottom of the sidebar.
- */
+/** Use native names so visitors can switch even if they can't read the current language. */
 export default function LanguageSelect() {
   const { t, lang, setLang } = useT()
   const [open, setOpen] = useState(false)

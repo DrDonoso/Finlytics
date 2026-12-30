@@ -3,7 +3,7 @@
  *  from an earlier keystroke, or one user's cached figures surviving into the
  *  next session. None of these throw — they just show the wrong number.
  */
-import { QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
@@ -17,6 +17,7 @@ import App from '../App'
 import { NotificationsProvider, useNotifications } from '../contexts/NotificationsContext'
 import { LanguageProvider } from '../i18n'
 import en from '../i18n/en'
+import { VersionLabel } from '../whatsNew/VersionLabel'
 
 const client = vi.hoisted(() => ({
   createRule: vi.fn(),
@@ -25,6 +26,7 @@ const client = vi.hoisted(() => ({
   getNotifications: vi.fn(),
   getUnreadCount: vi.fn(),
   getAuthStatus: vi.fn(),
+  getAppVersion: vi.fn(),
   getMe: vi.fn(),
   logout: vi.fn(),
   registerOn401Handler: vi.fn(),
@@ -50,6 +52,37 @@ function renderWithClient(ui: ReactNode, queryClient = createQueryClient()) {
   )
   return queryClient
 }
+
+it('checks hourly while visible, drops a stale success on failure and catches up on focus', async () => {
+  const hour = 60 * 60_000
+  const build = { version: '0.1.0', image_tag: '20260716', built_at: null }
+  client.getAppVersion
+    .mockResolvedValueOnce({ ...build, latest_version: '20260716', update_status: 'current' })
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce({ ...build, latest_version: '20260717', update_status: 'available' })
+  vi.useFakeTimers()
+  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  try {
+    focusManager.setFocused(true)
+    renderWithClient(<VersionLabel onOpen={vi.fn()} />)
+    const button = screen.getByRole('button')
+    expect(button).toHaveAccessibleName(/Checking for updates/)
+    await advance(hour - 1)
+    expect(button).toHaveAccessibleName(/Version 20260716 · Up to date/)
+    expect(client.getAppVersion).toHaveBeenCalledOnce()
+    await advance(2)
+    expect(button).toHaveAccessibleName(/Version 20260716 · Could not check/)
+    focusManager.setFocused(false)
+    await advance(hour)
+    expect(client.getAppVersion).toHaveBeenCalledTimes(2)
+    focusManager.setFocused(true)
+    await advance(2)
+    expect(button).toHaveAccessibleName(/Available: 20260717/)
+  } finally {
+    focusManager.setFocused(undefined)
+    vi.useRealTimers()
+  }
+})
 
 it.each(['offline', 'malformed', 'profile'])('does not offer first-time setup after a failed startup (%s)', async failure => {
   if (failure === 'offline') client.getAuthStatus.mockRejectedValueOnce(new TypeError())

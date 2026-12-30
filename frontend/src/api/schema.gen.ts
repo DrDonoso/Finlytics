@@ -1491,6 +1491,8 @@ export interface ValuePoint {
 export interface VersionOut {
   built_at: string | null
   image_tag: string | null
+  latest_version: string | null
+  update_status: 'current' | 'available' | 'local' | 'unknown'
   version: string
 }
 

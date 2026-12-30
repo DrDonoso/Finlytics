@@ -5,12 +5,10 @@ const REPO = 'https://github.com/DrDonoso/Finlytics'
 
 export default function AboutPage() {
   const { t } = useT()
-  const versionQuery = useAppVersion()
-  const appVersion = versionQuery.data ?? null
-
-  const imageTag = appVersion?.image_tag
-  const displayVersion = imageTag ?? appVersion?.version ?? __APP_VERSION__
-  const isLocal = appVersion != null && !imageTag
+  const { data: appVersion, isPending } = useAppVersion()
+  const displayVersion = appVersion
+    ? appVersion.image_tag ?? t.versionLocal(appVersion.version)
+    : isPending ? '…' : '—'
 
   return (
     <div className="card settings-card">
@@ -19,9 +17,7 @@ export default function AboutPage() {
       <div className="about-list">
         <div className="about-row">
           <span className="about-label">{t.aboutVersion}</span>
-          <span className="about-value">
-            {displayVersion}{isLocal && <span className="about-local-hint"> (local)</span>}
-          </span>
+          <span className="about-value">{displayVersion}</span>
         </div>
 
         {appVersion?.built_at && (
