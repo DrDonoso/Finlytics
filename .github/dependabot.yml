@@ -39,6 +39,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+      time: "09:00"
+      timezone: "Europe/Madrid"
     cooldown:
       default-days: 10
     open-pull-requests-limit: 5
@@ -57,6 +59,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+      time: "09:00"
+      timezone: "Europe/Madrid"
     cooldown:
       default-days: 10
     open-pull-requests-limit: 5
@@ -96,6 +100,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+      time: "09:00"
+      timezone: "Europe/Madrid"
     cooldown:
       default-days: 10
     open-pull-requests-limit: 5
@@ -115,6 +121,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+      time: "09:00"
+      timezone: "Europe/Madrid"
     cooldown:
       default-days: 10
     open-pull-requests-limit: 3
@@ -135,6 +143,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+      time: "09:00"
+      timezone: "Europe/Madrid"
     cooldown:
       default-days: 10
     open-pull-requests-limit: 3
